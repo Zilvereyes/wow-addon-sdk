@@ -15,8 +15,9 @@ import {analyzeSelectedSourceAggregate} from './selected-source-graph.mjs';
 import {createSelectedSourceCounts, validSelectedSourceCounts} from './selected-source-accounting.mjs';
 import {captureVerifiedInputs, receiptDigest, validInputReceipt, verifyReceiptInputs} from './selected-source-grouped-receipt.mjs';
 import {GRAPH_LIMITS} from './selected-source-profile.mjs';
+import {observeGroupIntegrity, validIntegrity, sumIntegrity} from './selected-source-integrity.mjs';
 
-export const GROUPED_SCHEMA_VERSION = 1;
+export const GROUPED_SCHEMA_VERSION = 2;
 const RECEIPT_LIMIT = 1024 * 1024;
 const FAILURE_CODES = new Set(['SGRAPH0001', 'SGRAPH0005', 'SGRAPH0007',
   'graph-native-attributes', 'graph-native-budget', 'graph-native-busy', 'graph-native-changed',
@@ -92,11 +93,12 @@ function readReceipt(directory, index, digest, maximumSources, maximumDirectorie
   if (!fs.existsSync(path.join(directory, name))) return null;
   try {
     const receipt = JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(readBoundedFile(path.join(directory, name), RECEIPT_LIMIT)));
-    if (!record(receipt) || Object.keys(receipt).length !== 10 || receipt.schemaVersion !== GROUPED_SCHEMA_VERSION || receipt.kind !== 'selected-source-group' ||
+    if (!record(receipt) || Object.keys(receipt).length !== 11 || receipt.schemaVersion !== GROUPED_SCHEMA_VERSION || receipt.kind !== 'selected-source-group' ||
       receipt.index !== index || receipt.digest !== digest || receipt.outcome !== 'completed' ||
       !integer(receipt.durationMilliseconds) || !integer(receipt.parentPeakRssKiB) ||
       !validSelectedSourceCounts(receipt.aggregate) || !validInputReceipt(receipt.inputs, maximumSources, maximumDirectories) ||
-      receipt.payloadDigest !== receiptDigest([receipt.inputs, receipt.aggregate, receipt.durationMilliseconds, receipt.parentPeakRssKiB])) return null;
+      !validIntegrity(receipt.integrity) ||
+      receipt.payloadDigest !== receiptDigest([receipt.inputs, receipt.aggregate, receipt.integrity, receipt.durationMilliseconds, receipt.parentPeakRssKiB])) return null;
     // A run that returned status failed may have hit a transient read or timing fault, so it is repeated.
     return receipt.aggregate.status === 'failed' ? null : receipt;
   } catch {return null;}
@@ -136,14 +138,14 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
   }
 
   async function run() {
-    const groups = request.profile.addons, completed = [], timings = [], failedIndexes = [];
+    const groups = request.profile.addons, completed = [], integrities = [], timings = [], failedIndexes = [];
     const identity = [corpus.canonical, String(corpus.dev), String(corpus.ino), process.version, process.platform, process.arch];
     let resumed = 0;
     for (let index = 0; index < groups.length; index++) {
       const single = {...request, profile: {...request.profile, addons: [groups[index]]}};
       const started = now();
       const digest = groupDigest(request, groups[index], runtimeId, identity);
-      let aggregate = null, inputs = null, code = null;
+      let aggregate = null, inputs = null, code = null, observer = null, integrity = null;
       try {
         const context = prepare(single);
         const maximumSources = single.profile.limits?.sourceNodes ?? GRAPH_LIMITS.sourceNodes;
@@ -157,29 +159,33 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
           catch { /* A verification miss requires fresh analysis under the original deadline. */ }
           finally {await replay.close();}
           if (matching && now() - started < (single.profile.limits?.operationMilliseconds ?? GRAPH_LIMITS.operationMilliseconds)) {
-            resumed++; completed.push(saved.aggregate);
+            resumed++; completed.push(saved.aggregate); integrities.push(saved.integrity);
             timings.push(Math.max(0, Math.round(now() - started)));
             continue;
           }
         }
 
         const host = await createHost(root, context, {now, began: started});
-        aggregate = await analyze(single, host, {onVerifiedInputs: trace => {inputs = captureVerifiedInputs(trace);}});
+        observer = observeGroupIntegrity(host, root);
+        aggregate = await analyze(single, observer.host, {onVerifiedInputs: trace => {inputs = captureVerifiedInputs(trace);}});
         if (!validSelectedSourceCounts(aggregate)) throw invalidReceipt();
         if (!validInputReceipt(inputs, maximumSources, maximumDirectories)) inputs = null;
       } catch (error) {
         aggregate = null;
         code = FAILURE_CODES.has(error?.code) ? error.code : null;
       }
+      try {integrity = observer?.finish() ?? null;} catch {integrity = null;}
+      if (aggregate && !validIntegrity(integrity)) {aggregate = null; code = 'grouped-integrity';}
+      else if (aggregate && integrity.changedDuringGroup > 0) {aggregate = null; code = 'grouped-source-changed';}
       const durationMilliseconds = Math.max(0, Math.round(now() - started));
       const parentPeakRssKiB = Math.max(0, Math.round(process.resourceUsage().maxRSS));
       timings.push(durationMilliseconds);
       assertDestination();
       if (aggregate) {
         writeAtomic(directory, groupFileName(index), {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-group',
-          index, digest, outcome: 'completed', inputs, aggregate, durationMilliseconds, parentPeakRssKiB,
-          payloadDigest: receiptDigest([inputs, aggregate, durationMilliseconds, parentPeakRssKiB])});
-        completed.push(aggregate);
+          index, digest, outcome: 'completed', inputs, aggregate, integrity, durationMilliseconds, parentPeakRssKiB,
+          payloadDigest: receiptDigest([inputs, aggregate, integrity, durationMilliseconds, parentPeakRssKiB])});
+        completed.push(aggregate); integrities.push(integrity);
       } else {
         failedIndexes.push(index);
         fs.rmSync(path.join(directory, groupFileName(index)), {force: true});
@@ -199,7 +205,8 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
     const batch = {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-batch', aggregation: 'sum-of-per-group-runs',
       status, groups: counts, timing: {totalGroupMilliseconds: timings.reduce((sum, value) => sum + value, 0),
         maximumGroupMilliseconds: Math.max(0, ...timings), perGroupMilliseconds: timings},
-      aggregate: completed.length > 0 ? mergeAggregates(completed) : null};
+      aggregate: completed.length > 0 ? mergeAggregates(completed) : null,
+      integrity: integrities.length > 0 ? sumIntegrity(integrities) : null};
     writeAtomic(directory, BATCH_FILE, batch);
     return {report: batch, exitCode: status === 'passed' ? 0 : 1};
   }
