@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {getGraphRequest} from './selected-source-context.mjs';
 import {requireGraphBudget} from './selected-source-budget.mjs';
+import {isCorpusFailureCode} from './selected-source-failures.mjs';
 
 const LANGUAGES = ['toc', 'lua', 'xml'];
 const APIS = ['parseToc', 'parseXml', 'analyzeLua', 'analyzeXml', 'mapXmlValueRanges'];
@@ -46,6 +47,7 @@ export const createSelectedSourceCounts = () => ({
   resolution: {eligibleGroups: 0, blockedGroups: 0, coreComplete: false, complete: false, declarations: 0,
     activeGlobals: 0, availability: {active: 0, inactive: 0, unknown: 0}, issuesByCode: {}},
   issuesByCode: {},
+  failureDetailsByCode: {},
 });
 
 const histogramCodes = new Map([
@@ -61,6 +63,9 @@ const countShape = createSelectedSourceCounts();
 /** Revalidate stored tooling counts against the producer's shape and its fixed code sets. */
 export function validSelectedSourceCounts(input) {
   function valid(value, expected, key) {
+    if (key === 'failureDetailsByCode') return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+      Object.entries(value).every(([phase, codes]) => codes !== null && typeof codes === 'object' && !Array.isArray(codes) &&
+        Object.entries(codes).every(([code, count]) => isCorpusFailureCode(phase, code) && integer(count)));
     const codes = histogramCodes.get(key);
     if (codes) return value !== null && typeof value === 'object' && !Array.isArray(value) &&
       Object.entries(value).every(([code, count]) => codes.has(code) && integer(count));
@@ -237,6 +242,13 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   invariant(inlineLua.attemptedBodies === inlineLua.syntaxAccepted + inlineLua.syntaxRejected + inlineLua.resourceBlocked + inlineLua.backendBlocked);
   invariant(inlineLua.syntaxAccepted === inlineLua.lexicalComplete + inlineLua.lexicalIncomplete);
   invariant(resolution.declarations === resolution.availability.active + resolution.availability.inactive + resolution.availability.unknown);
+  for (const [phase, counts] of Object.entries(trace.failureDetailsByCode ?? {})) {
+    for (const [subcode, count] of Object.entries(counts)) {
+      budget.check();
+      invariant(isCorpusFailureCode(phase, subcode) && integer(count));
+    }
+  }
+  aggregate.failureDetailsByCode = budget.copy(trace.failureDetailsByCode ?? {});
   resolution.complete = trace.fatal === null && aggregate.discovery.complete && composition.complete === true && resolution.coreComplete && selection.selected > 0 &&
     resolution.blockedGroups === 0 && graph.unknownGuards === 0 && inlineLua.skippedMissingContext === 0 && inlineLua.lexicalIncomplete === 0;
   aggregate.completeUnderPolicy = resolution.complete;
