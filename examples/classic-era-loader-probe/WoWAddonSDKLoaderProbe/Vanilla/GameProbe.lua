@@ -1,0 +1,1 @@
+WoWAddonSDKLoaderProbeMark("toc:game-variable")

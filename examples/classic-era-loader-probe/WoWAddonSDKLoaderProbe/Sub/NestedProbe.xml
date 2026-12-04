@@ -1,0 +1,4 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="NestedPathProbe.lua" />
+    <Include file="NestedIncludeProbe.xml" />
+</Ui>
