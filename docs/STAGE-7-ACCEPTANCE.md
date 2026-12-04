@@ -13,9 +13,11 @@
 
 ## Review sequence
 
-1. Review the resumable runner in [PR #48](https://github.com/Zilvereyes/wow-addon-sdk/pull/48).
-2. Review the integrity observer in [#51](https://github.com/Zilvereyes/wow-addon-sdk/pull/51), rejection fixtures in [#52](https://github.com/Zilvereyes/wow-addon-sdk/pull/52), and failure phase/subcode reporting in [#53](https://github.com/Zilvereyes/wow-addon-sdk/pull/53) at their actual base and head commits.
-3. Report synthetic CI results and installed-corpus results independently. Update #11 with the remaining acceptance gaps and explicit scope of each result.
-4. Evaluate editor dependencies separately. The VS Code extensions pin the SDK by commit, and this evidence process does not require changing that pin.
+1. Review the resumable runner and VCS discovery accounting in [PR #48](https://github.com/Zilvereyes/wow-addon-sdk/pull/48): head `cb006c01966d7e8cd040ecf2bb6aea423ff78b0e`, based on `main` `648e97fcede2aeddac65dca346a6fc43914b0928`.
+2. Review the dependent integrity observer in [#51](https://github.com/Zilvereyes/wow-addon-sdk/pull/51), head `199c0d1df393c2732615d10498a072f46c03ffeb`; rejection controls in [#52](https://github.com/Zilvereyes/wow-addon-sdk/pull/52), head `e40c56bad8c76d1cb3800058700b57a560f977ec`; and failure phase/subcode reporting in [#53](https://github.com/Zilvereyes/wow-addon-sdk/pull/53), head `574f56eb7a52c45327f611208a4d0369c5f0b94d`. Their bases are respectively #48, #51 and #52 at the listed preceding commits.
+3. At this checkpoint all four open PRs are `CLEAN`; exact-head CI passed on Ubuntu 24.04 and Windows for Node 22 and 24. The integrated #53 head also passed the full local Windows Node 26.14.0 gate: 727 tests, 723 passed, 4 Linux-only tests skipped, 0 failed; architecture, dependencies, API, exports and package-content gates passed.
+4. The read-only Classic Era inventory is recorded separately in [PR #58](https://github.com/Zilvereyes/wow-addon-sdk/pull/58), head `da0ee7abc9a102389821ec6190d5e53202d07878`, against source commit `648e97fcede2aeddac65dca346a6fc43914b0928`. It is honest incomplete evidence (`fullParsing=false`); parser/projection residuals and the uncompleted loader-reference graph remain open.
+5. First consumer [vscode-wow-toc PR #15](https://github.com/Zilvereyes/vscode-wow-toc/pull/15), head `50bf593ef7538b535929adea84fd4a2c1a37d63c`, has Windows/Ubuntu tests and CodeQL passing. Missing Include/Script UTF-16 diagnostics and unknown-condition suppression are covered; the editorhost EACCES proof and in-client execution remain unverified. Update issue #11 with each remaining acceptance gap and keep synthetic CI separate from installed-corpus evidence.
+6. Evaluate editor dependencies separately. The VS Code extensions pin the SDK by commit, and this evidence process does not require changing that pin.
 
 The active SDK pack and node_modules directories are reproducible from the locked inputs. Use an isolated clone for acceptance checks and write receipts outside the input tree.
