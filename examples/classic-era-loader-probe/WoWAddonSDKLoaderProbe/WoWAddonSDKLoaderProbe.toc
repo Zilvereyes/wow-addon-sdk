@@ -1,0 +1,11 @@
+## Interface: 11509
+## Title: WoW AddOn SDK Classic Era Loader Probe
+## Notes: Self-authored, temporary loader behavior probe
+## Author: Zilvereyes
+## Version: 0.1.0
+Probe.lua
+Direct\Probe.xml
+Sub\NestedProbe.xml
+Sub\LuaIncludeProbe.xml
+[Family]\FamilyProbe.lua
+[Game]\GameProbe.lua
