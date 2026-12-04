@@ -9,6 +9,7 @@ const validHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(v
 const sourceId = key => receiptDigest(['source-path', key]);
 const VCS_DIRECTORY_NAMES = new Set(['.git', '.svn', '.hg']);
 const isVcsDirectoryName = name => VCS_DIRECTORY_NAMES.has(name.replace(/[A-Z]/gu, unit => unit.toLowerCase()));
+const isInsideVcsDirectory = key => key.split(/[\\/]/u).some(isVcsDirectoryName);
 
 function digestEntries(domain, entries, budget) {
   const digest = createHash('sha256').update(domain);
@@ -22,7 +23,7 @@ function digestEntries(domain, entries, budget) {
 export function captureVerifiedInputs(trace) {
   const {budget} = trace;
   let vcsDirectoryCount = 0;
-  for (const key of trace.directories.keys()) if (isVcsDirectoryName(path.basename(key))) vcsDirectoryCount++;
+  for (const key of trace.directories.keys()) if (isInsideVcsDirectory(key)) vcsDirectoryCount++;
   budget.retain(3 + 2 * (trace.directories.size + trace.files.size + vcsDirectoryCount),
     64 * (trace.files.size + vcsDirectoryCount));
   const directories = new Map(), sources = new Map(), vcsDirectoryIds = new Set();
@@ -30,7 +31,7 @@ export function captureVerifiedInputs(trace) {
     budget.check();
     if (!row.valid) return null;
     directories.set(key, row.fingerprint);
-    if (isVcsDirectoryName(path.basename(key))) vcsDirectoryIds.add(sourceId(key));
+    if (isInsideVcsDirectory(key)) vcsDirectoryIds.add(sourceId(key));
   }
   for (const [key, row] of trace.files) {
     budget.check();
@@ -76,7 +77,7 @@ export async function verifyReceiptInputs(context, host, receipt) {
         const child = path.join(key, row.name);
         if (row.kind === 'directory') {
           // Broad discovery excludes VCS trees; only revisit one recorded through an explicit reference.
-          if (isVcsDirectoryName(row.name) && !wantedVcsDirectories.has(sourceId(child))) continue;
+          if (isInsideVcsDirectory(child) && !wantedVcsDirectories.has(sourceId(child))) continue;
           if (depth === limits.directoryDepth) return false;
           budget.retain(1, child.length);
           pending.push({key: child, depth: depth + 1});

@@ -95,6 +95,8 @@ export type GraphIssueCode = 'SGRAPH0001' | 'SGRAPH0002' | 'SGRAPH0003' | 'SGRAP
   'SGRAPH0005' | 'SGRAPH0006' | 'SGRAPH0007' | 'SGRAPH0008';
 export interface GraphLanguageAggregate {
   readonly eligibleSourceFiles: number;
+  /** Eligible files explicitly selected/referenced under excluded VCS directories, outside broad discovery. */
+  readonly explicitlyReferencedOutsideDiscoveryFiles: number;
   /** Metadata-discovered files outside the requested candidate/reachable set; no parser credit. */
   readonly notRequestedSourceFiles: number;
   readonly uniqueFilesRead: number;

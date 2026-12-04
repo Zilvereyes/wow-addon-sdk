@@ -18,7 +18,8 @@ function partitions(aggregate) {
     const row = aggregate.languages[language];
     assert.equal(row.syntaxVerdictFiles, row.syntaxAcceptedFiles + row.syntaxRejectedFiles);
     assert.equal(row.eligibleSourceFiles, row.syntaxVerdictFiles + Object.values(row.skippedBeforeSyntaxVerdict).reduce((a, b) => a + b, 0));
-    if (aggregate.discovery.complete) assert.equal(aggregate.discovery.found[language], row.eligibleSourceFiles + row.notRequestedSourceFiles);
+    if (aggregate.discovery.complete) assert.equal(aggregate.discovery.found[language] + row.explicitlyReferencedOutsideDiscoveryFiles,
+      row.eligibleSourceFiles + row.notRequestedSourceFiles);
   }
   const row = aggregate.selection;
   assert.equal(row.explicitCandidateRows, row.selectedCandidateRows + row.nonSelectedCandidateRows + row.undecidedCandidateRows);
@@ -43,7 +44,7 @@ test('actual SDK graph has unique files, separate inline calls, duplicate origin
   assert.equal(aggregate.graph.referenceOccurrences, 5); assert.equal(aggregate.resolution.declarations, 6); assert.equal(aggregate.resolution.activeGlobals, 4);
   partitions(aggregate);
   const serialized = JSON.stringify(aggregate);
-  for (const forbidden of ['authored/demo', 'Demo', 'Core', 'Out', 'Child', 'DB', 'sourcePath', 'fingerprint', 'declarationOrigins', 'message', 'conditions']) assert.equal(serialized.includes(forbidden), false, forbidden);
+  for (const forbidden of ['authored/demo', 'Demo', 'Core', 'PrivateOutput', 'Child', 'DB', 'sourcePath', 'fingerprint', 'declarationOrigins', 'message', 'conditions']) assert.equal(serialized.includes(forbidden), false, forbidden);
   // Output remains owned independently of the private trace, including nested histograms.
   aggregate.discovery.found.lua = 999; assert.equal(trace.discovery.found.lua, 3);
 });

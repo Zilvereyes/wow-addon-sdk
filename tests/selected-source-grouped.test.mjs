@@ -304,9 +304,15 @@ test('resume checks sibling dependencies, installation identity and discovery', 
   };
   const first = call();
   assert.equal(first.aggregate.languages.lua.syntaxAcceptedFiles, 2);
+  assert.equal(first.aggregate.discovery.found.lua, 1);
+  assert.equal(first.aggregate.languages.lua.explicitlyReferencedOutsideDiscoveryFiles, 1);
+  assert.equal(first.aggregate.languages.lua.notRequestedSourceFiles, 0);
+  assert.equal(first.aggregate.discovery.found.lua + first.aggregate.languages.lua.explicitlyReferencedOutsideDiscoveryFiles,
+    first.aggregate.languages.lua.eligibleSourceFiles + first.aggregate.languages.lua.notRequestedSourceFiles);
   const stored = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
   assert.equal(stored.inputs.sourceIds.length, 3);
   assert.ok(stored.inputs.vcsDirectoryIds.length >= 1);
+  fs.writeFileSync(path.join(root, '.git', 'objects', 'Fetched.lua'), 'Fetched=1\\n');
   assert.match(stored.inputs.directoryDigest, /^[0-9a-f]{64}$/u);
   assert.equal(typeof stored.parentPeakRssKiB, 'number');
   assert.equal(call().groups.resumed, 1);

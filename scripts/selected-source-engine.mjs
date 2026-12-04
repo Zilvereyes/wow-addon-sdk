@@ -217,7 +217,7 @@ export async function traceSelectedSources(context, host, {keepXmlSyntax = true}
   function file(sourcePath, group) {
     if (!trace.files.has(sourcePath)) {
       reserve(4, sourcePath.length);
-      trace.files.set(sourcePath, {sourcePath, language: language(sourcePath), consumers: new Set(), failures: new Set(), fingerprint: null,
+      trace.files.set(sourcePath, {sourcePath, language: language(sourcePath), outsideDiscovery: sourcePath.split(/[\\/]/u).some(isVcsDirectoryName), consumers: new Set(), failures: new Set(), fingerprint: null,
         maximum: null, byteLength: null, verdict: null, valid: true, node: false, submitted: 0, completed: 0, failed: 0,
         unknownStages: 0, reuses: 0, failedCalls: [],
         failureCounts: {read: 0, encoding: 0, resource: 0, worker: 0, backend: 0, invariant: 0},

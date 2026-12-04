@@ -6,7 +6,7 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ### Selected-source discovery skips version-control directories (issue #11 A–D; SDK packages unchanged)
 
-- Broad discovery no longer lists `.git`, `.svn` or `.hg` directories and reports their count as `discovery.excludedVcsDirectories`. Explicit references into them still resolve. Version-control churn during a run no longer makes discovery incomplete.
+- Broad discovery no longer lists `.git`, `.svn` or `.hg` directories and reports their count as `discovery.excludedVcsDirectories`. Explicit references into them still resolve, with per-language `explicitlyReferencedOutsideDiscoveryFiles` preserving the completed-discovery accounting equation. Version-control churn during a run no longer makes discovery incomplete.
 
 ### v0.7.0 explicit inline Lua (source version; not published)
 

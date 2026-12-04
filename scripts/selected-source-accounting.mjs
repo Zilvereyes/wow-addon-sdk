@@ -18,7 +18,7 @@ const invariant = condition => assert.ok(condition, 'graph-accounting-invariant'
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const counts = () => ({toc: 0, lua: 0, xml: 0});
 const languageCounts = () => ({
-  eligibleSourceFiles: 0, notRequestedSourceFiles: 0, uniqueFilesRead: 0,
+  eligibleSourceFiles: 0, explicitlyReferencedOutsideDiscoveryFiles: 0, notRequestedSourceFiles: 0, uniqueFilesRead: 0,
   syntaxVerdictFiles: 0, syntaxAcceptedFiles: 0, syntaxRejectedFiles: 0,
   skippedBeforeSyntaxVerdict: {notAttempted: 0, readRejected: 0, encodingRejected: 0, resourceRejected: 0,
     workerRejected: 0, backendRejected: 0, invariantRejected: 0},
@@ -145,7 +145,7 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   }
   for (const file of trace.files.values()) {
     budget.check(); invariant(LANGUAGES.includes(file.language)); const target = aggregate.languages[file.language];
-    add(target, 'eligibleSourceFiles'); if (file.fingerprint !== null) add(target, 'uniqueFilesRead');
+    add(target, 'eligibleSourceFiles'); if (file.outsideDiscovery === true) add(target, 'explicitlyReferencedOutsideDiscoveryFiles'); if (file.fingerprint !== null) add(target, 'uniqueFilesRead');
     for (const [field, source] of [['sourceRequestsSubmitted', 'submitted'], ['sourceRequestsCompleted', 'completed'],
       ['sourceRequestsFailed', 'failed'], ['failedRequestsWithUnknownStages', 'unknownStages'], ['reusedAnalyses', 'reuses']]) add(target, field, file[source]);
     invariant(file.completed + file.failed <= file.submitted && file.unknownStages <= file.failed);
@@ -166,10 +166,13 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   for (const language of LANGUAGES) {
     const target = aggregate.languages[language], found = aggregate.discovery.found[language];
     // Partial discovery never fabricates an exact inventory equation.
-    target.notRequestedSourceFiles = Math.max(0, found - target.eligibleSourceFiles);
+    const eligibleOutsideDiscovery = target.explicitlyReferencedOutsideDiscoveryFiles;
+    invariant(eligibleOutsideDiscovery <= target.eligibleSourceFiles);
+    target.notRequestedSourceFiles = Math.max(0, found - (target.eligibleSourceFiles - eligibleOutsideDiscovery));
     invariant(target.syntaxVerdictFiles === target.syntaxAcceptedFiles + target.syntaxRejectedFiles);
     invariant(target.eligibleSourceFiles === target.syntaxVerdictFiles + Object.values(target.skippedBeforeSyntaxVerdict).reduce((sum, value) => sum + value, 0));
-    if (aggregate.discovery.complete) invariant(found === target.eligibleSourceFiles + target.notRequestedSourceFiles);
+    if (aggregate.discovery.complete) invariant(found + target.explicitlyReferencedOutsideDiscoveryFiles ===
+      target.eligibleSourceFiles + target.notRequestedSourceFiles);
   }
   for (const analysis of trace.analyses) {
     budget.check(); const file = trace.files.get(analysis.sourcePath); if (!matching(file)) continue;
