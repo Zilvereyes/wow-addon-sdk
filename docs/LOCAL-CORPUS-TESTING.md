@@ -264,3 +264,12 @@ Supply `--runtime-id` as a label unique to the exact checked-out and built runti
 Stdout and `batch-receipt.json` carry the batch receipt. Its `aggregation` is `sum-of-per-group-runs`. Counts and code histograms are summed, and completeness flags are conjunctions. Any thrown or failed group makes the batch `failed`. A batch with only passed or incomplete groups is `incomplete` if any group is incomplete and `passed` otherwise. The exit code is 0 only for `passed`. Each group inventories the whole root and resolves independently. Sums of discovery, unrequested files and registry cardinalities describe the grouped operations. Use a full request for unique inventory and cross-group resolver acceptance.
 
 The authored regression test compares the sum of three independent groups with one full run for the additive counts it checks. It also checks resume, tampered receipts, digest invalidation and that no private text reaches a receipt.
+
+
+### Integrity observation per group (issue #11, step 7, task 2)
+
+Every group receipt (schema version 2) also carries an `integrity` summary. Receipts written by schema version 1 are repeated on resume.
+
+- Per phase (`listDirectory`, `readSource`, `verifySource`, `verifyDirectory`): number of calls, rejected calls, and rejections by fixed `graph-native-*` code (anything else is counted as `other`). Verification phases also count false results and how many of those had unchanged content (`falseWithoutChange`), judged by an independent bounded read or a name snapshot.
+- Content: every source the group read is hashed by the observer before the host's first read and again after the group ended. The receipt holds the count of changed or unavailable files and one path-bound digest before and one after. No path, name or content is written.
+- The batch receipt sums the counts (`groupsWithChange` included). Digests are per group and are not merged. The observer does not change the batch status; it reports.

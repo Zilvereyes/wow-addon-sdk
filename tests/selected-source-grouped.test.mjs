@@ -352,8 +352,9 @@ test('failed final source verification grants no reusable input receipt', () => 
       return host;
     }});
   assert.equal(changed.report.status, 'failed');
-  const stored = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
-  assert.equal(stored.inputs, null);
+  assert.equal(fs.existsSync(path.join(receipts, groupFileName(0))), false);
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.equal(failed.outcome, 'failed');
   const rerun = await runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release'});
   assert.equal(rerun.report.groups.resumed, 0);
   assert.equal(rerun.report.status, 'passed');
