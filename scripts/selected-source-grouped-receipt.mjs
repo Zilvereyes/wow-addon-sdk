@@ -30,8 +30,8 @@ export function captureVerifiedInputs(trace) {
   for (const [key, row] of trace.directories) {
     budget.check();
     if (!row.valid) return null;
-    directories.set(key, row.fingerprint);
     if (isInsideVcsDirectory(key)) vcsDirectoryIds.add(sourceId(key));
+    else directories.set(key, row.fingerprint);
   }
   for (const [key, row] of trace.files) {
     budget.check();
@@ -69,20 +69,24 @@ export async function verifyReceiptInputs(context, host, receipt) {
     budget.release('retainedStringUnits', key.length);
     const snapshot = await host.listDirectory(key);
     try {
-      budget.retain(2, key.length + snapshot.fingerprint.length);
-      directoryFingerprints.set(key, snapshot.fingerprint);
+      const insideVcs = isInsideVcsDirectory(key);
+      budget.retain(insideVcs ? 1 : 2, key.length + (insideVcs ? 0 : snapshot.fingerprint.length));
+      if (!insideVcs) directoryFingerprints.set(key, snapshot.fingerprint);
       for (const row of snapshot.entries) {
         budget.check();
+        const child = path.join(key, row.name), id = sourceId(child);
+        const wantedDirectory = row.kind === 'directory' && wantedVcsDirectories.has(id);
+        const wantedFile = row.kind === 'file' && wanted.has(id);
+        // Explicit VCS references opt in only their required path chain and files.
+        // Unrelated VCS objects are neither followed nor treated as source failures.
+        if (insideVcs && !wantedDirectory && !wantedFile) continue;
         if (row.reparsePoint || row.kind === 'link' || row.kind === 'unsupported') return false;
-        const child = path.join(key, row.name);
         if (row.kind === 'directory') {
-          // Broad discovery excludes VCS trees; only revisit one recorded through an explicit reference.
-          if (isInsideVcsDirectory(child) && !wantedVcsDirectories.has(sourceId(child))) continue;
+          if (isInsideVcsDirectory(child) && !wantedVcsDirectories.has(id)) continue;
           if (depth === limits.directoryDepth) return false;
           budget.retain(1, child.length);
           pending.push({key: child, depth: depth + 1});
         } else if (row.kind === 'file' && /\.(?:toc|lua|xml)$/iu.test(row.name)) {
-          const id = sourceId(child);
           if (!wanted.has(id)) continue;
           if (sourcePaths.has(id)) return false;
           budget.retain(2, id.length + child.length);
@@ -115,3 +119,4 @@ export async function verifyReceiptInputs(context, host, receipt) {
   budget.check();
   return true;
 }
+
