@@ -7,6 +7,7 @@ import {observeGroupIntegrity, validIntegrity, sumIntegrity, emptyIntegrity} fro
 import {runGroupedSelectedSources} from '../scripts/selected-source-grouped.mjs';
 import {createSelectedSourceCounts} from '../scripts/selected-source-accounting.mjs';
 import {bindGraphHostBudget, createGraphBudget, graphHostBudget} from '../scripts/selected-source-budget.mjs';
+import {createGraphFileHost} from '../scripts/selected-source-native.mjs';
 import {context as graphContext} from './selected-source-engine-fixtures.mjs';
 
 function temporary(run) {
@@ -100,6 +101,39 @@ test('a false directory verification is separated by an independent name snapsho
   assert.equal(summary.directoriesObserved, 1);
 }));
 
+test('diagnostic probes and final observations always release native handoffs', () => temporary(async base => {
+  const root = fixture(base); let released = 0;
+  const host = {
+    async readSource() {return {bytes: Buffer.from('x'), fingerprint: 'source'};},
+    async listDirectory() {return {fingerprint: 'directory', entries: []};},
+    async verifySource() {return false;}, async verifyDirectory() {return false;},
+    releaseHandoff() {released++;},
+  };
+  const observer = observeGroupIntegrity(host, root);
+  const source = await observer.host.readSource('PrivateAddon/PrivateCore.lua', 4);
+  const directory = await observer.host.listDirectory('PrivateAddon');
+  host.releaseHandoff(source); host.releaseHandoff(directory); // The normal caller owns these results.
+  await observer.host.verifySource('PrivateAddon/PrivateCore.lua', 'source', 4);
+  await observer.host.verifyDirectory('PrivateAddon', 'directory');
+  await observer.finish();
+  assert.equal(released, 6);
+}));
+
+test('native changed evidence is counted separately from unavailable observations', () => temporary(async base => {
+  const root = fixture(base), native = await createGraphFileHost(root, graphContext(), {inspectorFactory: null, transientHandoffs: true});
+  try {
+    const observer = observeGroupIntegrity(native, root);
+    const source = await observer.host.readSource(path.join('PrivateAddon', 'PrivateCore.lua'), 4 * 1024 * 1024);
+    native.releaseHandoff(source);
+    const listing = await observer.host.listDirectory('PrivateAddon'); native.releaseHandoff(listing);
+    fs.writeFileSync(path.join(root, 'PrivateAddon', 'PrivateCore.lua'), 'PrivateGlobal=2');
+    fs.writeFileSync(path.join(root, 'PrivateAddon', 'PrivateNew.lua'), 'New=1');
+    const summary = await observer.finish();
+    assert.equal(summary.hashUnavailable, 0); assert.equal(summary.changedDuringGroup, 1);
+    assert.equal(summary.directoriesUnavailable, 0); assert.equal(summary.directoriesChangedDuringGroup, 1);
+  } finally {await native.close();}
+}));
+
 test('a true verification is not a false report, wrapping keeps host results, and finish runs once', () => temporary(async base => {
   const root = fixture(base), reader = read(root);
   const observer = observeGroupIntegrity({readSource: async key => reader(key), verifySource: async () => true, other: () => 7}, root);
@@ -117,8 +151,12 @@ test('the observer keeps the native host bound to the same graph budget', () => 
   bindGraphHostBudget(host, budget, context);
   const observer = observeGroupIntegrity(host, root, context);
   assert.equal(graphHostBudget(observer.host, context), budget);
+  const before = budget.metrics();
   await observer.host.readSource('PrivateAddon/PrivateCore.lua', 64);
+  assert.ok(budget.metrics().retainedRecords > before.retainedRecords);
   await observer.finish();
+  assert.equal(budget.metrics().retainedRecords, before.retainedRecords - 2);
+  assert.equal(budget.metrics().retainedStringUnits, before.retainedStringUnits);
 }));
 
 test('both observer reads preserve the native source byte limit', () => temporary(async base => {
@@ -139,6 +177,10 @@ test('summary validation rejects extra keys, bad digests and non-count values; s
   for (const bad of [{...good, path: 'PrivateAddon'}, {...good, contentDigestBefore: 'x'}, {...good, filesObserved: -1},
     {...good, phases: {...good.phases, readSource: {...good.phases.readSource, nativeCodes: {'Private Name': 1}}}},
     {...good, phases: {...good.phases, extra: {}}}, null, []]) assert.equal(validIntegrity(bad), false);
+  for (const code of ['graph-native-identity', 'graph-native-ambiguous', 'graph-native-unsupported', 'graph-native-missing', 'graph-native-blocked']) {
+    const observed = emptyIntegrity(); observed.phases.readSource.nativeCodes[code] = 1;
+    assert.ok(validIntegrity(observed), code);
+  }
   const a = emptyIntegrity(), b = emptyIntegrity();
   a.filesObserved = 2; b.filesObserved = 3; b.changedDuringGroup = 1; b.phases.readSource.nativeCodes['graph-native-io'] = 4;
   const total = sumIntegrity([a, b]);
@@ -190,3 +232,4 @@ test('failed groups retain integrity evidence in their receipt and batch totals'
   const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
   assert.equal(failed.integrity.changedDuringGroup, 1);
 }));
+
