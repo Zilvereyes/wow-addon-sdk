@@ -165,10 +165,11 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         const saved = resume && runtimeId ? readReceipt(directory, index, digest, maximumSources, maximumDirectories) : null;
         if (saved) {
           let matching = false;
+          phase = 'initializeHost';
           const replay = await createHost(root, context, {now, began: started});
           try {matching = await verifyInputs(context, replay, saved.inputs);}
           catch { /* A verification miss requires fresh analysis under the original deadline. */ }
-          finally {await replay.close();}
+          finally {phase = 'closeHost'; await replay.close();}
           if (matching && now() - started < (single.profile.limits?.operationMilliseconds ?? GRAPH_LIMITS.operationMilliseconds)) {
             resumed++; completed.push(saved.aggregate); integrities.push(saved.integrity);
             timings.push(Math.max(0, Math.round(now() - started)));
