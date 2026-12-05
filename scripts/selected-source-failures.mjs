@@ -27,8 +27,13 @@ export function analysisSubcode(error) {
 }
 
 export function groupFailureSubcode(error) {
-  while (error instanceof AggregateError && error.errors.length === 1) error = error.errors[0];
-  if (graphPhases.has(error?.phase)) error = error.cause;
+  const seen = new Set();
+  while (error && !seen.has(error)) {
+    seen.add(error);
+    if (error instanceof AggregateError && error.errors.length === 1) {error = error.errors[0]; continue;}
+    if (graphPhases.has(error.phase)) {error = error.cause; continue;}
+    break;
+  }
   if (error?.code === 'graph-native-attributes' || attributeCodes.has(error?.message)) return attributeSubcode(error);
   const analysis = analysisSubcode(error);
   if (analysis !== 'unknown') return analysis;
