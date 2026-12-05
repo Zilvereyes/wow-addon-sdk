@@ -134,6 +134,64 @@ test('native changed evidence is counted separately from unavailable observation
   } finally {await native.close();}
 }));
 
+test('transient native verification failures are unavailable, not source or directory changes', () => temporary(async base => {
+  const root = fixture(base); let failStat = false, failListing = false;
+  const io = {...fs,
+    lstatSync(target, ...args) {
+      if (failStat) {failStat = false; throw Object.assign(Error('transient stat failure'), {code: 'EACCES'});}
+      return fs.lstatSync(target, ...args);
+    },
+    opendirSync(target, ...args) {
+      if (failListing) {failListing = false; throw Object.assign(Error('transient listing failure'), {code: 'EACCES'});}
+      return fs.opendirSync(target, ...args);
+    },
+  };
+  const native = await createGraphFileHost(root, graphContext(), {inspectorFactory: null, transientHandoffs: true, io});
+  try {
+    const observer = observeGroupIntegrity(native, root);
+    const sourcePath = path.join('PrivateAddon', 'PrivateCore.lua');
+    const source = await observer.host.readSource(sourcePath, 4 * 1024 * 1024); native.releaseHandoff(source);
+    const directory = await observer.host.listDirectory('PrivateAddon'); native.releaseHandoff(directory);
+    failStat = true;
+    assert.equal(await observer.host.verifySource(sourcePath, source.fingerprint, 4 * 1024 * 1024), false);
+    failListing = true;
+    assert.equal(await observer.host.verifyDirectory('PrivateAddon', directory.fingerprint), false);
+    const summary = await observer.finish();
+    assert.equal(summary.changedDuringGroup, 0); assert.equal(summary.hashUnavailable, 0);
+    assert.equal(summary.directoriesChangedDuringGroup, 0); assert.equal(summary.directoriesUnavailable, 0);
+  } finally {await native.close();}
+}));
+
+test('budget-denied finalization keeps bounded integrity counts and marks outstanding observations unavailable', () => temporary(async base => {
+  const root = fixture(base), context = graphContext();
+  const budget = createGraphBudget(context, {accountContext: false});
+  const host = {async readSource() {return {fingerprint: 'source'};}};
+  bindGraphHostBudget(host, budget, context);
+  const observer = observeGroupIntegrity(host, root, context);
+  await observer.host.readSource('PrivateAddon/PrivateCore.lua', 64);
+  budget.retain(context.request.profile.limits.retainedRecords - budget.metrics().retainedRecords, 0);
+  const summary = await observer.finish();
+  assert.ok(validIntegrity(summary));
+  assert.equal(summary.filesObserved, 1); assert.equal(summary.hashUnavailable, 1);
+  assert.equal(summary.directoriesObserved, 0); assert.equal(summary.phases.readSource.calls, 1);
+}));
+
+test('observer construction failure closes the newly created native host', () => temporary(async base => {
+  const root = fixture(base), receipts = path.join(base, 'receipts'), context = graphContext(); fs.mkdirSync(receipts);
+  const budget = createGraphBudget(context, {accountContext: false});
+  budget.retain(context.request.profile.limits.retainedRecords, 0);
+  let closed = 0, analyzed = 0;
+  const result = await runGroupedSelectedSources({root, request: {profile: {schemaVersion: 1, id: 'authored/grouped', addons: [
+    {logicalAddonId: 'private/addon', directory: 'PrivateAddon', addonBaseName: 'PrivateAddon', tocPaths: ['PrivateAddon/PrivateAddon.toc']}]}},
+    receiptDirectory: receipts, runtimeId: 'integrity-construction-test', prepare: () => context,
+    createHost: async (_root, selectedContext) => {
+      const host = {async close() {closed++;}};
+      bindGraphHostBudget(host, budget, selectedContext);
+      return host;
+    }, analyze: async () => {analyzed++; return {...createSelectedSourceCounts(), status: 'passed', completeUnderPolicy: true};}});
+  assert.equal(result.report.status, 'failed'); assert.equal(closed, 1); assert.equal(analyzed, 0);
+}));
+
 test('a true verification is not a false report, wrapping keeps host results, and finish runs once', () => temporary(async base => {
   const root = fixture(base), reader = read(root);
   const observer = observeGroupIntegrity({readSource: async key => reader(key), verifySource: async () => true, other: () => 7}, root);
