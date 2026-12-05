@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {getGraphRequest} from './selected-source-context.mjs';
 import {requireGraphBudget} from './selected-source-budget.mjs';
-import {isCorpusFailureCode} from './selected-source-failures.mjs';
+import {isCorpusFailureCode, isCorpusFailurePhase} from './selected-source-failures.mjs';
 
 const LANGUAGES = ['toc', 'lua', 'xml'];
 const APIS = ['parseToc', 'parseXml', 'analyzeLua', 'analyzeXml', 'mapXmlValueRanges'];
@@ -62,9 +62,13 @@ const countShape = createSelectedSourceCounts();
 
 /** Revalidate stored tooling counts against the producer's shape and its fixed code sets. */
 export function validSelectedSourceCounts(input) {
+  // The added detail histogram is the only backwards-compatible omission in
+  // previously completed aggregates. Keep every other field strict.
+  if (input !== null && typeof input === 'object' && !Array.isArray(input) &&
+      !Object.hasOwn(input, 'failureDetailsByCode')) input = {...input, failureDetailsByCode: {}};
   function valid(value, expected, key) {
     if (key === 'failureDetailsByCode') return value !== null && typeof value === 'object' && !Array.isArray(value) &&
-      Object.entries(value).every(([phase, codes]) => codes !== null && typeof codes === 'object' && !Array.isArray(codes) &&
+      Object.entries(value).every(([phase, codes]) => isCorpusFailurePhase(phase) && codes !== null && typeof codes === 'object' && !Array.isArray(codes) &&
         Object.entries(codes).every(([code, count]) => isCorpusFailureCode(phase, code) && integer(count)));
     const codes = histogramCodes.get(key);
     if (codes) return value !== null && typeof value === 'object' && !Array.isArray(value) &&
