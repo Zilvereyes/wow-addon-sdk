@@ -1,0 +1,73 @@
+# Stage 7 evidence checklist
+
+[Issue #11](https://github.com/Zilvereyes/wow-addon-sdk/issues/11) tracks acceptance of the selected-source graph against the opt-in local corpus. Preserve the scope, budgets and acceptance policy approved in that issue.
+
+## Record each run
+
+- Bind the source commit, Node version, addon client and build, profile digests, and workload to the run. Keep private profile digests and local receipt identifiers in the private receipt; publish only non-sensitive run identity and aggregate evidence.
+- Record the run mode as a full invocation or a sum of per-group invocations. For resumed groups, record the number reused and the number run again.
+- Report selected sources, returned parser verdicts, rejected files, diagnostic occurrences and final source and directory integrity separately. A bounded run may report partial coverage.
+- Retain timings and sampled parent and worker RSS with the sampling interval. Compare performance on the same workload and runtime.
+- Record failures using stable codes. List unrelated directory churn as a hypothesis when the run does not establish its cause.
+- Export counts and fixed error categories. Keep user paths, addon names, source bytes and local profile files out of public evidence.
+
+## Review sequence
+
+1. Review the resumable runner and VCS discovery accounting in [PR #48](https://github.com/Zilvereyes/wow-addon-sdk/pull/48): head `cb006c01966d7e8cd040ecf2bb6aea423ff78b0e`, based on `main` `648e97fcede2aeddac65dca346a6fc43914b0928`.
+2. Review the dependent integrity observer in [#51](https://github.com/Zilvereyes/wow-addon-sdk/pull/51), head `199c0d1df393c2732615d10498a072f46c03ffeb`; rejection controls in [#52](https://github.com/Zilvereyes/wow-addon-sdk/pull/52), head `e40c56bad8c76d1cb3800058700b57a560f977ec`; and failure phase/subcode reporting in [#53](https://github.com/Zilvereyes/wow-addon-sdk/pull/53), head `574f56eb7a52c45327f611208a4d0369c5f0b94d`. Their bases are respectively #48, #51 and #52 at the listed preceding commits.
+3. The four graph implementation PRs #48/#51/#52/#53 are `CLEAN`; exact-head CI passed on Ubuntu 24.04 and Windows × Node 22/24. On the integrated #53 head, the local Windows Node 26.14.0 gate reported 723 tests, 719 passed, 4 Linux-only tests skipped and 0 failed; architecture, dependencies, API, exports and licensed package-content gates passed. Descendant PR #59 later reports 727 tests, 723 passed and 4 skipped in its own verification.
+4. The read-only Classic Era inventory and bounded loader observation are recorded in [PR #58](https://github.com/Zilvereyes/wow-addon-sdk/pull/58), current head `265488ae2fdf077eab197ec75de3e0ad7dea7fd1`, based on source commit `648e97fcede2aeddac65dca346a6fc43914b0928`; its inventory report originated at `da0ee7abc9a102389821ec6190d5e53202d07878`. Static inventory remains explicitly incomplete (`fullParsing=false`) with parser/projection residuals. The selected-source grouped run under #53 at `574f56eb7a52c45327f611208a4d0369c5f0b94d` completed with a failed acceptance result, not a pass. The final 110-group result is recorded in [Issue #11](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuecomment-7428710836); the later 100-group run and its reconciled residuals are in [PR #59](https://github.com/Zilvereyes/wow-addon-sdk/pull/59). Neither run is an acceptance pass.
+5. First consumer [vscode-wow-toc PR #15](https://github.com/Zilvereyes/vscode-wow-toc/pull/15), head `9465675a7c29afc7b1036cbd148ed419c1be08d4`, has Windows/Ubuntu tests and CodeQL passing. Its regression tests assert that `EACCES` remains unverifiable while `ENOENT` alone produces a missing-file diagnostic. The local VS Code 1.149 extension-host pilot passed missing Include/Script diagnostics, UTF-16 ranges after astral Unicode, and unknown-condition suppression; this pilot is not currently a CI check. The Classic Era loader probe has since run on version 1.15.9 / build 70576 / interface 11509 / project 2 with fixture commit `da0ee7abc9a102389821ec6190d5e53202d07878`: TOC Lua, `[Family] Classic`, `[Game] Vanilla`, and direct/nested XML Script/Include paths relative to the containing XML file loaded; corresponding AddOn-root-relative variants did not. This is bounded evidence for one build and fixture, not a universal client policy; resolver profiles remain unchanged pending separate contract review. See the [Issue #11 probe record](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuecomment-7426292822). Keep synthetic CI separate from installed-corpus evidence.
+
+The user's actual in-game probe output for that same Classic Era build independently reports the following outcomes (unrelated chat and AddOn output omitted):
+
+| Probe case | Observed result |
+| --- | --- |
+| TOC Lua entry | loaded |
+| TOC `[Family]` variable | loaded |
+| TOC `[Game]` variable | loaded |
+| Direct and nested XML Script paths relative to the XML directory | loaded |
+| XML Include, XML Script-through-Include, and XML Lua-include paths relative to the XML directory | loaded |
+| Direct and nested XML Script paths relative to the AddOn root | not loaded |
+| XML Include, XML Script-through-Include, and XML Lua-include paths relative to the AddOn root | not loaded |
+
+This corroborates the fixture result on one user-reported build. It remains a single-client observation; it does not set a default policy or justify widening the SDK's public API. The client-specific consumer policy remains an explicit, reviewable decision.
+6. Evaluate editor dependencies separately. The VS Code extensions pin the SDK by commit, and this evidence process does not require changing that pin.
+
+### Classic Era grouped source run — 2026-12-05
+
+This was a read-only grouped run on Windows with Node v26.14.0 and runner commit `574f56eb7a52c45327f611208a4d0369c5f0b94d`. The 110-group receipt was audited locally for index and payload integrity and for equality with a fresh aggregate merge. Exact private profile digests and the local batch-receipt digest remain in the private receipt and are not published. At that time the batch receipt did not bind the XML provider/inline-profile digests or runtime/client identity; the later v3 receipt implementation in [PR #59](https://github.com/Zilvereyes/wow-addon-sdk/pull/59) adds those provenance fields. Private profile files, source paths and source bytes remain local.
+
+The run used `sum-of-per-group-runs`: 110 requested groups, 110 completed receipts, no thrown groups and no resumed groups. Six groups passed, seven were incomplete and 97 faulted; exit code 1. Selection was 93 selected groups, one no-match, 16 not invoked. The batch is `failed`, with `completeUnderPolicy=false`, `fullParsing=false` and `clientConformance=false`. Group-summed counts below are not unique corpus totals because every group repeats full-root discovery.
+
+| Language | Found (group sum) | Eligible (group sum) | Files read (group sum) | Syntax verdicts (accepted / rejected) | Pre-verdict skips | Analysis diagnostics by code |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| TOC | 46,484 | 223 | 217 | 216 (210 / 6) | 6 read, 1 resource | `TOC0001`: 20; `TOC0004`: 10; `TOC0002`: 6 |
+| Lua | 645,492 | 1,533 | 1,533 | 1,531 (1,530 / 1) | 2 read | `LUA0004`: 2,876; `LUA0002`: 1 |
+| XML | 123,063 | 182 | 182 | 182 (164 / 18) | none | `XUI0004`: 128; `XML0002`: 18; inline `LUA0004`: 11 |
+
+All three approved equations reconcile exactly: found + explicitly referenced outside discovery = eligible + not requested. The language-specific inputs/outputs are TOC 46,484 + 0 = 223 + 46,261; Lua 645,492 + 0 = 1,533 + 643,959; XML 123,063 + 0 = 182 + 122,881. Receipt revalidation found 110/110 indexes and payload digests valid, zero digest mismatches, the batch aggregate equal to a fresh merge of all group aggregates, and stdout equal to the saved batch receipt. The final run record is in [Issue #11](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuecomment-7428710836); it is a failed result, not an acceptance pass.
+
+Direct API call/return counts were `parseToc` 216/216, `parseXml` 182/182, `analyzeLua` 1,543/1,543, `analyzeXml` 164/164 and `mapXmlValueRanges` 12/12. Inline Lua found and attempted 12 bodies, validated 12 source mappings across 14 original parts, and accepted all 12 syntax checks; two inline Lua projections were lexically incomplete. The aggregate receipt does not preserve every individual diagnostic span. A separate bounded read-only pass now records one actual diagnostic span from each TOC, Lua and XML parser input; this is a concrete range witness, not a line-by-line audit of every emitted diagnostic.
+
+#### Redacted corpus source-range witnesses
+
+The witness pass ran locally against the selected Classic Era corpus using Node v26.14.0 and the built SDK APIs. It stopped at the first diagnostic found for each language. The public evidence retains only the diagnostic code and source positions; source-derived sample identifiers, the private root, profile, source paths and bytes remain local. Positions are zero-based UTF-16 code units, end-exclusive, independently converted back to offsets in the exact parser input; each range was within the input bounds.
+
+| API | Diagnostic | Start (line, column) | End (line, column) | Absolute UTF-16 offsets |
+| --- | --- | --- | --- | --- |
+| `parseToc` | `TOC0004` warning | (8, 19) | (8, 19) | [278, 278) |
+| `analyzeLua` | `LUA0004` warning | (97, 19) | (97, 29) | [2313, 2323) |
+| `parseXml` | `XML0002` error | (0, 57) | (0, 57) | [57, 57) |
+
+`TOC0004` is the parser's empty-list-item warning, `LUA0004` marks a syntax-tree construct outside the conservative Lua projection, and `XML0002` reports invalid XML syntax or namespace constraints. The TOC and XML diagnostics are zero-width insertion/error anchors; the Lua diagnostic covers ten UTF-16 code units. These samples establish actual corpus source positions and end-exclusive UTF-16 accounting for all three parser APIs. They do not change the failed batch verdict or resolve its discovery/integrity residuals.
+
+No selected source content change was confirmed (`changedDuringGroup=0`; per-language changed counts are zero), but integrity was not clean: one hash was unavailable, three source verification attempts returned false, and six native source reads were rejected (five `graph-native-changed`, one `graph-native-input`). Discovery was incomplete: 1,311 directory-list operations were rejected as `graph-native-changed`, and directory verification returned 9,908 false results (9,822 recorded as false without a source change). The report does not establish a common external cause. Aggregate issue counts were `SGRAPH0006` 11,222, `SGRAPH0008` 18 and `SGRAPH0002` 14.
+
+The graph contained 1,800 reference occurrences: 1,715 resolved, 71 inactive and 14 unsupported; missing, ambiguous and cyclic references were zero. There were 71 `CONDEVAL0006` condition exclusions and 14 unsupported variables. Resolver completeness remained false: 38 groups eligible, 72 blocked, 607 declarations, 206 active globals and 171 globals with unknown availability. One source-range witness per language is recorded above, but this is not a full diagnostic-span inventory. The historical 110-group receipt did not bind complete profile/runtime identity; later v3 grouped receipts add those fields. Discovery and integrity residuals and incomplete resolver coverage still keep Stage 7 open.
+
+### Public file-reference boundary
+
+The public `AddOnFileReference` exposes a path plus source and condition provenance; it does not resolve or read the referenced file. Selected-source filesystem traversal remains separate host tooling behind an explicit caller-supplied root and profile. For that host, parser source identities use the matched root-relative spelling; physical absolute installation roots do not enter SDK identities or public reports. See the [public-surface inventory](PUBLIC-SURFACE.md#addon-metadata-sixteen-contracts-and-values) and [selected-source graph proposal](PROPOSAL-SELECTED-SOURCE-GRAPH.md).
+
+The active SDK pack and node_modules directories are reproducible from the locked inputs. Use an isolated clone for acceptance checks and write receipts outside the input tree.
