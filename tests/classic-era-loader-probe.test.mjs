@@ -56,11 +56,12 @@ test('Classic Era loader probe fixtures parse with the SDK and retain distinct p
       const result = parseXml(source, sourcePath, { namespaceAware: true });
       assert.equal(result.complete, true, `${sourcePath} has a complete XML parse`);
       assert.deepEqual(result.diagnostics, [], `${sourcePath} has no XML diagnostics`);
+      markerNames.push(...[...source.matchAll(/<OnLoad>\s*WoWAddonSDKLoaderProbeMark\("([^"]+)"\)\s*<\/OnLoad>/gu)].map((match) => match[1]));
       xmlCount++;
     }
   }
 
-  assert.equal(luaCount, 13);
+  assert.equal(luaCount, 11);
   assert.equal(xmlCount, 5);
   assert.equal(markerNames.length, 13);
   assert.equal(new Set(markerNames).size, markerNames.length, 'every reported marker is unique');
