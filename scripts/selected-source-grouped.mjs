@@ -55,6 +55,20 @@ function outsideCorpus(root, target) {
   return relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative);
 }
 
+const hasVcsPathSegment = value => typeof value === 'string' && value.split(/[\\/]/u).some(part =>
+  ['.git', '.svn', '.hg'].includes(part.toLowerCase()));
+
+function proofRetentionExhausted(error) {
+  return error?.code === 'SGRAPH0005' && ['retainedRecords', 'retainedStringUnits'].includes(error.limit);
+}
+
+function canReuseProof(trace, group) {
+  // An explicit TOC lookup can be negative, so its later creation must invalidate old evidence.
+  if ((group.tocPaths ?? []).some(hasVcsPathSegment)) return false;
+  const consultedVcs = [...trace.directories.keys()].some(hasVcsPathSegment);
+  return !(consultedVcs && (trace.references ?? []).some(row => row.status === 'missing'));
+}
+
 function writeAtomic(directory, name, value) {
   const target = path.join(directory, name), temporary = path.join(directory, `${name}.${process.pid}.tmp`);
   const text = JSON.stringify(value) + '\n';
@@ -164,7 +178,11 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         }
 
         const host = await createHost(root, context, {now, began: started});
-        aggregate = await analyze(single, host, {onVerifiedInputs: trace => {inputs = captureVerifiedInputs(trace);}});
+        aggregate = await analyze(single, host, {onVerifiedInputs: trace => {
+          if (!canReuseProof(trace, groups[index])) {inputs = null; return;}
+          try {inputs = captureVerifiedInputs(trace);}
+          catch (error) {if (proofRetentionExhausted(error)) {inputs = null; return;} throw error;}
+        }});
         if (!validSelectedSourceCounts(aggregate)) throw invalidReceipt();
         if (!validInputReceipt(inputs, maximumSources, maximumDirectories)) inputs = null;
       } catch (error) {

@@ -357,6 +357,37 @@ test('oversized reusable input proof is omitted without aborting completed batch
   assert.equal(analyzed, 2);
 }));
 
+test('a missing explicitly requested TOC under a VCS directory never leaves reusable proof', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  request.profile.addons[0].tocPaths = ['AlphaDir/.git/Missing.toc'];
+  let analyzed = 0;
+  const trace = {directories: new Map([['AlphaDir/.git', {valid: true, fingerprint: 'directory'}]]),
+    files: new Map(), budget: {retain() {}, check() {}}};
+  const options = {root, request, receiptDirectory: receipts, runtimeId: 'authored-release', prepare: () => ({}),
+    createHost: async () => ({async close() {}}), verifyInputs: async () => true,
+    analyze: async (_single, _host, {onVerifiedInputs}) => {analyzed++; onVerifiedInputs(trace); return counts('incomplete');}};
+  const first = await runGroupedSelectedSources(options);
+  const receipt = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
+  assert.equal(first.report.status, 'incomplete'); assert.equal(receipt.inputs, null);
+  assert.equal((await runGroupedSelectedSources(options)).report.groups.resumed, 0);
+  assert.equal(analyzed, 2);
+}));
+
+test('proof-only retention exhaustion keeps completed analysis and withholds reuse', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  let analyzed = 0;
+  const trace = {directories: new Map(), files: new Map(), budget: {retain() {
+    throw Object.assign(Error('budget'), {code: 'SGRAPH0005', limit: 'retainedRecords'});
+  }, check() {}}};
+  const run = () => runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    prepare: () => ({}), createHost: async () => ({async close() {}}), verifyInputs: async () => true,
+    analyze: async (_single, _host, {onVerifiedInputs}) => {analyzed++; onVerifiedInputs(trace); return counts('passed');}});
+  const first = await run();
+  const receipt = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
+  assert.equal(first.report.status, 'passed'); assert.equal(receipt.inputs, null);
+  assert.equal((await run()).report.groups.resumed, 0); assert.equal(analyzed, 2);
+}));
+
 test('failed final source verification grants no reusable input receipt', () => temporary(async base => {
   const {root, receipts} = emptyInstallation(base);
   const group = path.join(root, 'Authored');
