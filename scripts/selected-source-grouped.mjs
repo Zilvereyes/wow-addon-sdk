@@ -17,7 +17,7 @@ import {captureVerifiedInputs, receiptDigest, validInputReceipt, verifyReceiptIn
 import {GRAPH_LIMITS} from './selected-source-profile.mjs';
 import {observeGroupIntegrity, validIntegrity, sumIntegrity} from './selected-source-integrity.mjs';
 
-export const GROUPED_SCHEMA_VERSION = 2;
+export const GROUPED_SCHEMA_VERSION = 3;
 const RECEIPT_LIMIT = 1024 * 1024;
 const FAILURE_CODES = new Set(['SGRAPH0001', 'SGRAPH0005', 'SGRAPH0007',
   'graph-native-attributes', 'graph-native-budget', 'graph-native-busy', 'graph-native-changed',
@@ -25,7 +25,7 @@ const FAILURE_CODES = new Set(['SGRAPH0001', 'SGRAPH0005', 'SGRAPH0007',
   'graph-native-identity', 'graph-native-input', 'graph-native-io', 'graph-native-link',
   'graph-native-read', 'graph-native-root', 'graph-native-missing',
   'graph-native-ambiguous', 'graph-native-unsupported', 'graph-native-blocked',
-  'grouped-receipt']);
+  'grouped-receipt', 'grouped-integrity', 'grouped-source-changed', 'grouped-source-unavailable']);
 const BATCH_FILE = 'batch-receipt.json';
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const integer = value => Number.isSafeInteger(value) && value >= 0;
@@ -54,6 +54,20 @@ function checkedDirectory(directory) {
 function outsideCorpus(root, target) {
   const relative = path.relative(root, target);
   return relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative);
+}
+
+const hasVcsPathSegment = value => typeof value === 'string' && value.split(/[\\/]/u).some(part =>
+  ['.git', '.svn', '.hg'].includes(part.toLowerCase()));
+
+function proofRetentionExhausted(error) {
+  return error?.code === 'SGRAPH0005' && ['retainedRecords', 'retainedStringUnits'].includes(error.limit);
+}
+
+function canReuseProof(trace, group) {
+  // An explicit TOC lookup can be negative, so its later creation must invalidate old evidence.
+  if ((group.tocPaths ?? []).some(hasVcsPathSegment)) return false;
+  const consultedVcs = [...trace.directories.keys()].some(hasVcsPathSegment);
+  return !(consultedVcs && (trace.references ?? []).some(row => row.status === 'missing'));
 }
 
 function writeAtomic(directory, name, value) {
@@ -98,6 +112,8 @@ function readReceipt(directory, index, digest, maximumSources, maximumDirectorie
       !integer(receipt.durationMilliseconds) || !integer(receipt.parentPeakRssKiB) ||
       !validSelectedSourceCounts(receipt.aggregate) || !validInputReceipt(receipt.inputs, maximumSources, maximumDirectories) ||
       !validIntegrity(receipt.integrity) ||
+      receipt.integrity.hashUnavailable !== 0 || receipt.integrity.changedDuringGroup !== 0 ||
+      receipt.integrity.directoriesUnavailable !== 0 || receipt.integrity.directoriesChangedDuringGroup !== 0 ||
       receipt.payloadDigest !== receiptDigest([receipt.inputs, receipt.aggregate, receipt.integrity, receipt.durationMilliseconds, receipt.parentPeakRssKiB])) return null;
     // A run that returned status failed may have hit a transient read or timing fault, so it is repeated.
     return receipt.aggregate.status === 'failed' ? null : receipt;
@@ -145,7 +161,7 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
       const single = {...request, profile: {...request.profile, addons: [groups[index]]}};
       const started = now();
       const digest = groupDigest(request, groups[index], runtimeId, identity);
-      let aggregate = null, inputs = null, code = null, observer = null, integrity = null;
+      let aggregate = null, inputs = null, code = null, observer = null, integrity = null, integrityFinished = false;
       try {
         const context = prepare(single);
         const maximumSources = single.profile.limits?.sourceNodes ?? GRAPH_LIMITS.sourceNodes;
@@ -166,31 +182,46 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         }
 
         const host = await createHost(root, context, {now, began: started});
-        observer = observeGroupIntegrity(host, root);
-        aggregate = await analyze(single, observer.host, {onVerifiedInputs: trace => {inputs = captureVerifiedInputs(trace);}});
+        observer = observeGroupIntegrity(host, root, context);
+        aggregate = await analyze(single, observer.host, {
+          onBeforeClose: async () => {integrity = await observer.finish(); integrityFinished = true;},
+          onVerifiedInputs: trace => {
+          if (!canReuseProof(trace, groups[index])) {inputs = null; return;}
+          try {inputs = captureVerifiedInputs(trace);}
+          catch (error) {if (proofRetentionExhausted(error)) {inputs = null; return;} throw error;}
+        }});
         if (!validSelectedSourceCounts(aggregate)) throw invalidReceipt();
         if (!validInputReceipt(inputs, maximumSources, maximumDirectories)) inputs = null;
       } catch (error) {
         aggregate = null;
         code = FAILURE_CODES.has(error?.code) ? error.code : null;
       }
-      try {integrity = observer?.finish() ?? null;} catch {integrity = null;}
+      if (observer && !integrityFinished) try {integrity = await observer.finish();} catch {integrity = null;}
       if (aggregate && !validIntegrity(integrity)) {aggregate = null; code = 'grouped-integrity';}
-      else if (aggregate && integrity.changedDuringGroup > 0) {aggregate = null; code = 'grouped-source-changed';}
+      else if (aggregate && (integrity.hashUnavailable > 0 || integrity.directoriesUnavailable > 0)) {aggregate = null; code = 'grouped-source-unavailable';}
+      else if (aggregate && (integrity.changedDuringGroup > 0 || integrity.directoriesChangedDuringGroup > 0)) {aggregate = null; code = 'grouped-source-changed';}
       const durationMilliseconds = Math.max(0, Math.round(now() - started));
       const parentPeakRssKiB = Math.max(0, Math.round(process.resourceUsage().maxRSS));
       timings.push(durationMilliseconds);
       assertDestination();
       if (aggregate) {
-        writeAtomic(directory, groupFileName(index), {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-group',
+        const receipt = {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-group',
           index, digest, outcome: 'completed', inputs, aggregate, integrity, durationMilliseconds, parentPeakRssKiB,
-          payloadDigest: receiptDigest([inputs, aggregate, integrity, durationMilliseconds, parentPeakRssKiB])});
+          payloadDigest: receiptDigest([inputs, aggregate, integrity, durationMilliseconds, parentPeakRssKiB])};
+        if (inputs !== null && Buffer.byteLength(JSON.stringify(receipt) + '\n') > RECEIPT_LIMIT) {
+          // Keep completed counts, but make this group deliberately non-resumable.
+          receipt.inputs = null;
+          receipt.payloadDigest = receiptDigest([null, aggregate, integrity, durationMilliseconds, parentPeakRssKiB]);
+        }
+        writeAtomic(directory, groupFileName(index), receipt);
         completed.push(aggregate); integrities.push(integrity);
       } else {
         failedIndexes.push(index);
         fs.rmSync(path.join(directory, groupFileName(index)), {force: true});
+        if (validIntegrity(integrity)) integrities.push(integrity);
         writeAtomic(directory, failedFileName(index), {schemaVersion: GROUPED_SCHEMA_VERSION,
-          kind: 'selected-source-group', index, digest, outcome: 'failed', code, durationMilliseconds, parentPeakRssKiB});
+          kind: 'selected-source-group', index, digest, outcome: 'failed', code,
+          ...(validIntegrity(integrity) ? {integrity} : {}), durationMilliseconds, parentPeakRssKiB});
       }
     }
     assertDestination();
