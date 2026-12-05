@@ -1,12 +1,12 @@
 # Classic Era loader probe
 
-This self-authored AddOn is a manual probe for the WoW client's file-loading behavior. It is not part of the SDK runtime or package output, does not scan or modify another AddOn, and has not been installed or run in a game client.
+This self-authored AddOn is a manual probe for the WoW client's file-loading behavior. It is not part of the SDK runtime or package output and does not scan or modify another AddOn. An earlier version was run once on Classic Era 1.15.9/build 70576; the observed results and exact fixture commit are recorded in the [Classic Era inventory receipt](../../docs/REVIEW-CLASSIC-ERA-INVENTORY-2026-12-04.md). The current fixture edits have not been rerun in-game, and the single run does not establish a universal loader policy.
 
 ## What it distinguishes
 
 - Nested XML `<Script>` references whose root-relative and XML-directory-relative candidates contain different markers.
 - A normal XML `<Include>` from a nested XML file, with distinct candidates at both path bases.
-- A nested XML file loaded via `<Include>`, with independent markers for the selected XML and each referenced Lua candidate.
+- A nested XML file loaded via `<Include>`, with an inline marker for the selected XML and separate file markers for each referenced Lua candidate.
 - A `.lua` file reached through XML `<Include>`, with separate root and XML-directory candidates.
 - The Classic Era expansions of `[Family]` and `[Game]`, using the values documented by the wowlua-ls TOC guide as hypotheses (`Classic` and `Vanilla`).
 
@@ -27,11 +27,11 @@ The probe uses interface `11509`, matching the Classic Era TOC shown in the user
 | --- | --- |
 | `xml-script:*:root-relative` | Client resolved a nested XML Script target from the AddOn root. |
 | `xml-script:*:xml-directory-relative` | Client resolved that target from the nested XML directory. |
-| `xml-include:*:root-relative` / `xml-include:*:xml-directory-relative` | Client followed an ordinary XML Include and identifies the path base it used. |
-| `xml-include-script:*` | Identifies the path base used to resolve the `<Script>` inside the selected included XML file. |
+| `xml-include:*:root-relative` / `xml-include:*:xml-directory-relative` | The inline marker identifies which candidate XML was selected by Include, independently of any `<Script>` path resolution inside it. |
+| `xml-include-script:*` | Identifies which Lua candidate executed from a `<Script>` inside the selected included XML. It identifies a path policy only when the two candidate paths differ. |
 | `xml-lua-include:*` | The marker identifies whether a Lua target was executed through Include and which candidate path won. No marker plus a parse/load error is evidence against that form. |
 | `toc:family-variable` / `toc:game-variable` | The client expanded the corresponding token to the candidate directory present in this probe. |
 
-An absent marker alone is inconclusive if the AddOn was disabled, the client had not rescanned it, or an earlier XML load error interrupted execution. Keep those conditions separate from a positive loader result. Candidate files with the same logical name intentionally contain different markers, so the printed result records which path was selected.
+An absent marker alone is inconclusive if the AddOn was disabled, the client had not rescanned it, or an earlier XML load error interrupted execution. Keep those conditions separate from a positive loader result. Candidate files with the same logical name intentionally contain different markers, so the printed result records which path was selected. When Include selects the root-level `NestedIncludeProbe.xml`, that XML's directory is the AddOn root: root-relative and XML-directory-relative Script policies resolve to the same path and cannot be distinguished by that scenario. The inline marker still records the Include winner independently.
 
 This probe keeps results only in memory for the current client session; it declares no SavedVariables and writes no persistent AddOn data. It supplements the SDK's synthetic fixtures. It does not choose or change a public SDK policy by itself; interpretations should be recorded against the exact client build before considering a contract change.
