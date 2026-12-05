@@ -313,6 +313,11 @@ test('resume checks sibling dependencies, installation identity and discovery', 
   assert.equal(stored.inputs.sourceIds.length, 3);
   assert.ok(stored.inputs.vcsDirectoryIds.length >= 1);
   fs.writeFileSync(path.join(root, '.git', 'objects', 'Fetched.lua'), 'Fetched=1\\n');
+  try {
+    fs.symlinkSync(path.join(base, 'outside-private-source.lua'), path.join(root, '.git', 'objects', 'UnrelatedLink.lua'), 'file');
+  } catch (error) {
+    assert.ok(['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code), error.code);
+  }
   assert.match(stored.inputs.directoryDigest, /^[0-9a-f]{64}$/u);
   assert.equal(typeof stored.parentPeakRssKiB, 'number');
   assert.equal(call().groups.resumed, 1);
@@ -327,6 +332,29 @@ test('resume checks sibling dependencies, installation identity and discovery', 
   const other = path.join(base, 'other-installation');
   fs.cpSync(root, other, {recursive: true});
   assert.equal(call([other, ...args.slice(1)]).groups.resumed, 0);
+}));
+
+test('oversized reusable input proof is omitted without aborting completed batch publication', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base);
+  const directories = new Map();
+  for (let index = 0; index < 17000; index++) {
+    directories.set('.git/objects/' + String(index).padStart(5, '0'), {valid: true, fingerprint: 'a'.repeat(64)});
+  }
+  const trace = {directories, files: new Map(), budget: {retain() {}, check() {}}};
+  let analyzed = 0;
+  const options = {root, request: requestFor(['AlphaDir']), receiptDirectory: receipts, runtimeId: 'authored-release',
+    prepare: () => ({}), createHost: async () => ({async close() {}}),
+    analyze: async (_request, _host, {onVerifiedInputs}) => {analyzed++; onVerifiedInputs(trace); return counts('passed');},
+    verifyInputs: async () => true};
+  const first = await runGroupedSelectedSources(options);
+  assert.equal(first.report.status, 'passed');
+  const stored = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
+  assert.equal(stored.inputs, null);
+  assert.equal(stored.payloadDigest, receiptDigest([null, stored.aggregate, stored.durationMilliseconds, stored.parentPeakRssKiB]));
+  assert.ok(Buffer.byteLength(JSON.stringify(stored) + '\n') <= 1024 * 1024);
+  const second = await runGroupedSelectedSources(options);
+  assert.equal(second.report.groups.resumed, 0);
+  assert.equal(analyzed, 2);
 }));
 
 test('failed final source verification grants no reusable input receipt', () => temporary(async base => {

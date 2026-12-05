@@ -176,9 +176,15 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
       timings.push(durationMilliseconds);
       assertDestination();
       if (aggregate) {
-        writeAtomic(directory, groupFileName(index), {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-group',
+        const receipt = {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-group',
           index, digest, outcome: 'completed', inputs, aggregate, durationMilliseconds, parentPeakRssKiB,
-          payloadDigest: receiptDigest([inputs, aggregate, durationMilliseconds, parentPeakRssKiB])});
+          payloadDigest: receiptDigest([inputs, aggregate, durationMilliseconds, parentPeakRssKiB])};
+        if (inputs !== null && Buffer.byteLength(JSON.stringify(receipt) + '\n') > RECEIPT_LIMIT) {
+          // Keep completed counts, but make this group deliberately non-resumable.
+          receipt.inputs = null;
+          receipt.payloadDigest = receiptDigest([null, aggregate, durationMilliseconds, parentPeakRssKiB]);
+        }
+        writeAtomic(directory, groupFileName(index), receipt);
         completed.push(aggregate);
       } else {
         failedIndexes.push(index);
