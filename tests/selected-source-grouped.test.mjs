@@ -429,6 +429,39 @@ test('fixed graph and grouped failure codes are kept and anything else becomes n
   assert.equal(read(1), 'graph-native-attributes'); assert.equal(read(2), null); assert.equal(read(3), 'SGRAPH0005');
 }));
 
+test('a replay miss keeps the original per-group deadline for fresh analysis', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  request.profile.limits = {operationMilliseconds: 100};
+  let clock = 0, replay = false, analyzed = 0;
+  const beganValues = [];
+  const options = {root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    prepare: () => ({}), now: () => clock,
+    async createHost(_root, _context, {now, began}) {
+      beganValues.push(began);
+      return {async close() {}, checkDeadline() {
+        if (now() - began >= 100) throw Object.assign(Error('deadline'), {code: 'SGRAPH0005'});
+      }};
+    },
+    async verifyInputs() {replay = true; clock = 100; return false;},
+    async analyze(_single, host, {onVerifiedInputs}) {
+      analyzed++; host.checkDeadline();
+      onVerifiedInputs({directories: new Map([['', {valid: true, fingerprint: 'authored'}]]),
+        files: new Map(), budget: {retain() {}, check() {}}});
+      return counts('passed');
+    },
+  };
+  const first = await runGroupedSelectedSources(options);
+  assert.equal(first.report.status, 'passed');
+  clock = 0;
+  const second = await runGroupedSelectedSources(options);
+  assert.equal(replay, true);
+  assert.deepEqual(beganValues, [0, 0, 0]);
+  assert.equal(analyzed, 2);
+  assert.equal(second.report.status, 'failed');
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.equal(failed.code, 'SGRAPH0005');
+}));
+
 test('merge rejects a later aggregate that adds a fixed-shape key the first one lacks', () => {
   assert.throws(() => mergeAggregates([counts('passed'), {...counts('passed'), extra: 1}]), {code: 'grouped-receipt'});
   assert.throws(() => mergeAggregates([{...counts('passed'), extra: 1}, counts('passed')]), {code: 'grouped-receipt'});
