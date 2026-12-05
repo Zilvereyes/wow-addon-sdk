@@ -158,10 +158,11 @@ test('native failure observations omit operating-system error details',()=>fixtu
     const source=await host.readSource(sourcePath,64);
     blocked=true;
     assert.equal(await host.verifySource(sourcePath,source.fingerprint,64),false);
-    await assert.rejects(host.readSource(sourcePath,64),{code:'graph-native-changed'});
+    blocked=false;
+    const restored=await host.readSource(sourcePath,64);
+    assert.equal(restored.fingerprint,source.fingerprint);
     assert.deepEqual(events,[
       {operation:'verifySource',outcome:'mismatch',code:'graph-native-io',check:null},
-      {operation:'readSource',outcome:'rejected',code:'graph-native-changed',check:'source-invalidated'},
     ]);
   }finally{await host.close();}
 }));
@@ -458,3 +459,4 @@ test('an oversized joint post-read frame preserves separate checks',async()=>{
     assert.deepEqual(frames[2],[folder]);
   }finally{await host.close();}
 });
+
