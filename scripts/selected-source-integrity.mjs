@@ -10,6 +10,7 @@ export const INTEGRITY_PHASES = ['listDirectory', 'readSource', 'verifySource', 
 const NATIVE_CODES = new Set(['ambiguous', 'attributes', 'blocked', 'budget', 'busy', 'changed', 'closed', 'containment', 'directory',
   'encoding', 'identity', 'input', 'io', 'link', 'missing', 'read', 'root', 'unsupported'].map(value => `graph-native-${value}`));
 const sha = value => createHash('sha256').update(value).digest('hex');
+const unavailableDigest = sha('integrity-final-observation-unavailable');
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const emptyPhase = verifies => ({calls: 0, rejected: 0, ...(verifies ? {falseResults: 0, falseWithoutChange: 0} : {}), nativeCodes: {}});
@@ -100,7 +101,14 @@ export function observeGroupIntegrity(host, _root, context = null) {
       const count = files.size;
       // Bound the digest arrays, their strings and the joined input strings before allocation.
       const requestedRecords = 2 + 2 * count, requestedUnits = 258 * count;
-      budget?.retain(requestedRecords, requestedUnits);
+      try {budget?.retain(requestedRecords, requestedUnits);}
+      catch {
+        // Keep a fixed-size failure summary when no room remains for final observations.
+        // The outstanding values are explicitly unavailable; do not retry finish() or drop phase counts.
+        return {filesObserved: files.size, hashUnavailable: files.size, changedDuringGroup: 0,
+          directoriesObserved: directories.size, directoriesUnavailable: directories.size, directoriesChangedDuringGroup: 0,
+          contentDigestBefore: unavailableDigest, contentDigestAfter: unavailableDigest, phases};
+      }
       digestRecords = requestedRecords; digestUnits = requestedUnits;
       let unavailable = 0, changed = 0, directoriesUnavailable = 0, directoriesChanged = 0;
       for (const [key, proof] of files) {
