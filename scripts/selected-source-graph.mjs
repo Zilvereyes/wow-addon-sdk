@@ -4,7 +4,7 @@ import {traceSelectedSources} from './selected-source-engine.mjs';
 import {composeGraphResolution} from './selected-source-resolution.mjs';
 import {buildSelectedSourceAggregate} from './selected-source-accounting.mjs';
 
-async function analyzeGraph(request, host, keepXmlSyntax) {
+async function analyzeGraph(request, host, keepXmlSyntax, beforeClose) {
   let context;
   try {context = prepareGraphContext(request);}
   catch (error) {await host.close(); throw error;}
@@ -12,7 +12,7 @@ async function analyzeGraph(request, host, keepXmlSyntax) {
   // remains for a complete owned result, reject rather than publish a prefix.
   let phase = 'traceGraph';
   try {
-    const trace = await traceSelectedSources(context, host, {keepXmlSyntax});
+    const trace = await traceSelectedSources(context, host, {keepXmlSyntax, beforeClose}), budget = trace.budget;
     phase = 'composeResolution';
     const composition = composeGraphResolution(context, trace);
     phase = 'buildAggregate';
@@ -23,8 +23,8 @@ async function analyzeGraph(request, host, keepXmlSyntax) {
   }
 }
 
-export async function analyzeSelectedSourceAggregate(request, host, {onVerifiedInputs} = {}) {
-  const {trace, aggregate} = await analyzeGraph(request, host, false);
+export async function analyzeSelectedSourceAggregate(request, host, {onVerifiedInputs, onBeforeClose} = {}) {
+  const {trace, aggregate} = await analyzeGraph(request, host, false, onBeforeClose);
   if (aggregate.status !== 'failed' && aggregate.discovery.complete) onVerifiedInputs?.(trace);
   trace.budget.check();
   return aggregate;

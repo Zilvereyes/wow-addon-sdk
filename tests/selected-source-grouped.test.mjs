@@ -93,7 +93,7 @@ test('a failing group does not stop later groups and only that group repeats on 
   assert.ok(fs.existsSync(path.join(receipts, groupFileName(0)))); assert.ok(fs.existsSync(path.join(receipts, groupFileName(2))));
   assert.equal(fs.existsSync(path.join(receipts, groupFileName(1))), false);
   const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0002.failed.json'), 'utf8'));
-  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'index', 'kind', 'outcome', 'parentPeakRssKiB', 'phase', 'schemaVersion', 'subcode']);
+  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'index', 'integrity', 'kind', 'outcome', 'parentPeakRssKiB', 'phase', 'schemaVersion', 'subcode']);
   assert.equal(failure.code, 'SGRAPH0005');
   assert.equal(failure.phase, 'analyzeGroup');
   assert.equal(failure.subcode, 'SGRAPH0005');
@@ -250,7 +250,7 @@ test('actual per-group CLI sums to the same additive counts as one full run and 
   const expected = JSON.parse(whole.stdout);
   const args = [root, ...profileArgs(paths), '--receipt-directory', receipts, '--lua-input-profile', 'corpus-files', '--runtime-id', 'authored-release'];
   const one = execute(grouped, args);
-  assert.equal(one.status, 0, one.stderr); assert.equal(one.stderr, '');
+  assert.equal(one.status, 0, one.stderr + one.stdout); assert.equal(one.stderr, '');
   const batch = JSON.parse(one.stdout);
   assert.equal(batch.kind, 'selected-source-batch'); assert.equal(batch.aggregation, 'sum-of-per-group-runs');
   assert.deepEqual(batch.groups, {total: 3, completed: 3, threw: 0, resumed: 0, passed: 3, incomplete: 0, faulted: 0});
@@ -307,7 +307,7 @@ test('resume checks sibling dependencies, installation identity and discovery', 
     return JSON.parse(result.stdout);
   };
   const first = call();
-  assert.equal(first.aggregate.languages.lua.syntaxAcceptedFiles, 2);
+  assert.ok(first.aggregate, JSON.stringify(first)); assert.equal(first.aggregate.languages.lua.syntaxAcceptedFiles, 2);
   assert.equal(first.aggregate.discovery.found.lua, 1);
   assert.equal(first.aggregate.languages.lua.explicitlyReferencedOutsideDiscoveryFiles, 1);
   assert.equal(first.aggregate.languages.lua.notRequestedSourceFiles, 0);
@@ -317,6 +317,11 @@ test('resume checks sibling dependencies, installation identity and discovery', 
   assert.equal(stored.inputs.sourceIds.length, 3);
   assert.ok(stored.inputs.vcsDirectoryIds.length >= 1);
   fs.writeFileSync(path.join(root, '.git', 'objects', 'Fetched.lua'), 'Fetched=1\\n');
+  try {
+    fs.symlinkSync(path.join(base, 'outside-private-source.lua'), path.join(root, '.git', 'objects', 'UnrelatedLink.lua'), 'file');
+  } catch (error) {
+    assert.ok(['EPERM', 'EACCES', 'ENOTSUP'].includes(error.code), error.code);
+  }
   assert.match(stored.inputs.directoryDigest, /^[0-9a-f]{64}$/u);
   assert.equal(typeof stored.parentPeakRssKiB, 'number');
   assert.equal(call().groups.resumed, 1);
@@ -331,6 +336,60 @@ test('resume checks sibling dependencies, installation identity and discovery', 
   const other = path.join(base, 'other-installation');
   fs.cpSync(root, other, {recursive: true});
   assert.equal(call([other, ...args.slice(1)]).groups.resumed, 0);
+}));
+
+test('oversized reusable input proof is omitted without aborting completed batch publication', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base);
+  const directories = new Map();
+  for (let index = 0; index < 17000; index++) {
+    directories.set('.git/objects/' + String(index).padStart(5, '0'), {valid: true, fingerprint: 'a'.repeat(64)});
+  }
+  const trace = {directories, files: new Map(), budget: {retain() {}, check() {}}};
+  let analyzed = 0;
+  const options = {root, request: requestFor(['AlphaDir']), receiptDirectory: receipts, runtimeId: 'authored-release',
+    prepare: () => ({}), createHost: async () => ({async close() {}}),
+    analyze: async (_request, _host, {onVerifiedInputs}) => {analyzed++; onVerifiedInputs(trace); return counts('passed');},
+    verifyInputs: async () => true};
+  const first = await runGroupedSelectedSources(options);
+  assert.equal(first.report.status, 'passed');
+  const stored = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
+  assert.equal(stored.inputs, null);
+  assert.equal(stored.payloadDigest, receiptDigest([null, stored.aggregate, stored.integrity, stored.durationMilliseconds, stored.parentPeakRssKiB]));
+  assert.ok(Buffer.byteLength(JSON.stringify(stored) + '\n') <= 1024 * 1024);
+  const second = await runGroupedSelectedSources(options);
+  assert.equal(second.report.groups.resumed, 0);
+  assert.equal(analyzed, 2);
+}));
+
+test('a missing explicitly requested TOC under a VCS directory never leaves reusable proof', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  request.profile.addons[0].tocPaths = ['AlphaDir/.git/Missing.toc'];
+  let analyzed = 0;
+  const trace = {directories: new Map([['AlphaDir/.git', {valid: true, fingerprint: 'directory'}]]),
+    files: new Map(), budget: {retain() {}, check() {}}};
+  const options = {root, request, receiptDirectory: receipts, runtimeId: 'authored-release', prepare: () => ({}),
+    createHost: async () => ({async close() {}}), verifyInputs: async () => true,
+    analyze: async (_single, _host, {onVerifiedInputs}) => {analyzed++; onVerifiedInputs(trace); return counts('incomplete');}};
+  const first = await runGroupedSelectedSources(options);
+  const receipt = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
+  assert.equal(first.report.status, 'incomplete'); assert.equal(receipt.inputs, null);
+  assert.equal((await runGroupedSelectedSources(options)).report.groups.resumed, 0);
+  assert.equal(analyzed, 2);
+}));
+
+test('proof-only retention exhaustion keeps completed analysis and withholds reuse', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  let analyzed = 0;
+  const trace = {directories: new Map(), files: new Map(), budget: {retain() {
+    throw Object.assign(Error('budget'), {code: 'SGRAPH0005', limit: 'retainedRecords'});
+  }, check() {}}};
+  const run = () => runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    prepare: () => ({}), createHost: async () => ({async close() {}}), verifyInputs: async () => true,
+    analyze: async (_single, _host, {onVerifiedInputs}) => {analyzed++; onVerifiedInputs(trace); return counts('passed');}});
+  const first = await run();
+  const receipt = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
+  assert.equal(first.report.status, 'passed'); assert.equal(receipt.inputs, null);
+  assert.equal((await run()).report.groups.resumed, 0); assert.equal(analyzed, 2);
 }));
 
 test('failed final source verification grants no reusable input receipt', () => temporary(async base => {
@@ -361,7 +420,7 @@ test('failed final source verification grants no reusable input receipt', () => 
   assert.equal(failed.outcome, 'failed');
   const rerun = await runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release'});
   assert.equal(rerun.report.groups.resumed, 0);
-  assert.equal(rerun.report.status, 'passed');
+  assert.equal(rerun.report.status, 'passed', JSON.stringify(rerun.report));
 }));
 
 test('fixed graph and grouped failure codes are kept and anything else becomes null', () => temporary(async base => {
@@ -420,6 +479,39 @@ test('merged group failure details sum only fixed phase and subcode pairs', () =
     assert.throws(() => mergeAggregates([{...left, failureDetailsByCode: bad}]), {code: 'grouped-receipt'});
   }
 });
+
+test('a replay miss keeps the original per-group deadline for fresh analysis', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  request.profile.limits = {operationMilliseconds: 100};
+  let clock = 0, replay = false, analyzed = 0;
+  const beganValues = [];
+  const options = {root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    prepare: () => ({}), now: () => clock,
+    async createHost(_root, _context, {now, began}) {
+      beganValues.push(began);
+      return {async close() {}, checkDeadline() {
+        if (now() - began >= 100) throw Object.assign(Error('deadline'), {code: 'SGRAPH0005'});
+      }};
+    },
+    async verifyInputs() {replay = true; clock = 100; return false;},
+    async analyze(_single, host, {onVerifiedInputs}) {
+      analyzed++; host.checkDeadline();
+      onVerifiedInputs({directories: new Map([['', {valid: true, fingerprint: 'authored'}]]),
+        files: new Map(), budget: {retain() {}, check() {}}});
+      return counts('passed');
+    },
+  };
+  const first = await runGroupedSelectedSources(options);
+  assert.equal(first.report.status, 'passed');
+  clock = 0;
+  const second = await runGroupedSelectedSources(options);
+  assert.equal(replay, true);
+  assert.deepEqual(beganValues, [0, 0, 0]);
+  assert.equal(analyzed, 2);
+  assert.equal(second.report.status, 'failed');
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.equal(failed.code, 'SGRAPH0005');
+}));
 
 test('merge rejects a later aggregate that adds a fixed-shape key the first one lacks', () => {
   assert.throws(() => mergeAggregates([counts('passed'), {...counts('passed'), extra: 1}]), {code: 'grouped-receipt'});

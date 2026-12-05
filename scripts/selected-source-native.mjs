@@ -302,7 +302,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
         }
         return valid;
       }catch(error){
-        invalidDirectories.add(sourceDirectory);
+        if(error?.code==='graph-native-changed')invalidDirectories.add(sourceDirectory);
         if(error?.code==='graph-native-budget')throw error;
         report('verifyDirectory','mismatch',error);
         return false;
@@ -323,7 +323,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
         }
         return valid;
       }catch(error){
-        invalidSources.add(sourcePath);
+        if(error?.code==='graph-native-changed')invalidSources.add(sourcePath);
         if(error?.code==='graph-native-budget')throw error;
         report('verifySource','mismatch',error);
         return false;
