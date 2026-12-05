@@ -19,6 +19,7 @@ import {observeGroupIntegrity, validIntegrity, sumIntegrity} from './selected-so
 import {countFailure, graphFailurePhase, groupFailureSubcode} from './selected-source-failures.mjs';
 
 export const GROUPED_SCHEMA_VERSION = 2;
+export const BATCH_SCHEMA_VERSION = 3;
 const RECEIPT_LIMIT = 1024 * 1024;
 const FAILURE_CODES = new Set(['SGRAPH0001', 'SGRAPH0005', 'SGRAPH0007',
   'graph-native-attributes', 'graph-native-budget', 'graph-native-busy', 'graph-native-changed',
@@ -35,9 +36,32 @@ const invalidReceipt = () => Object.assign(new Error('Invalid grouped receipt.')
 export const groupFileName = index => `group-${String(index + 1).padStart(4, '0')}.json`;
 const failedFileName = index => `group-${String(index + 1).padStart(4, '0')}.failed.json`;
 
-/** Binds the receipt to the original request, runtime label and installation identity. */
-export function groupDigest(request, group, runtimeId = '', installation = null) {
-  return receiptDigest({runtimeId, installation, request: {...request, profile: {...request.profile, addons: [group]}}});
+const validHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
+const clientFamilies = new Set(['unknown', 'retail', 'classic-era', 'tbc-classic', 'wrath-classic', 'cataclysm-classic', 'mists-classic']);
+function validRunProvenance(value) {
+  if (!record(value) || Object.keys(value).length !== 5 ||
+      !record(value.source) || Object.keys(value.source).length !== 2 ||
+      !/^[0-9a-f]{40,64}$/u.test(value.source.commit) || !validHash(value.source.trackedDiffSha256) ||
+      !record(value.runtime) || Object.keys(value.runtime).length !== 3 ||
+      typeof value.runtime.node !== 'string' || !/^v\d+\.\d+\.\d+/u.test(value.runtime.node) ||
+      typeof value.runtime.platform !== 'string' || !/^[a-z0-9_-]{1,32}$/u.test(value.runtime.platform) ||
+      typeof value.runtime.arch !== 'string' || !/^[a-z0-9_-]{1,32}$/u.test(value.runtime.arch) ||
+      !record(value.profileDigests) || Object.keys(value.profileDigests).length !== 4 ||
+      !['graph', 'resolution', 'xmlProvider', 'xmlInlineLua'].every(key => validHash(value.profileDigests[key])) ||
+      !['bounded', 'corpus-files'].includes(value.luaInputProfile)) return false;
+  if (value.client === null) return true;
+  return record(value.client) && Object.keys(value.client).length === 5 && clientFamilies.has(value.client.family) &&
+    typeof value.client.version === 'string' && /^\d+(?:\.\d+){1,3}$/u.test(value.client.version) &&
+    Number.isSafeInteger(value.client.build) && value.client.build > 0 &&
+    Number.isSafeInteger(value.client.interfaceVersion) && value.client.interfaceVersion > 0 &&
+    Number.isSafeInteger(value.client.project) && value.client.project >= 0;
+}
+
+/** Binds the receipt to the original request, run provenance, runtime label and installation identity. */
+export function groupDigest(request, group, runtimeId = '', installation = null, provenance = null) {
+  const identity = {runtimeId, installation, request: {...request, profile: {...request.profile, addons: [group]}}};
+  if (provenance !== null) identity.provenance = provenance;
+  return receiptDigest(identity);
 }
 
 function checkedDirectory(directory) {
@@ -118,9 +142,10 @@ function readReceipt(directory, index, digest, maximumSources, maximumDirectorie
  * or passed receipt can resume only after a separate bounded native replay matches it.
  * Test seams are trusted internal parameters, never CLI data.
  */
-export async function runGroupedSelectedSources({root, request, receiptDirectory, runtimeId = '', resume = true,
+export async function runGroupedSelectedSources({root, request, receiptDirectory, runtimeId = '', resume = true, provenance = null,
   prepare = prepareGraphContext, createHost = createSelectedSourceHost, analyze = analyzeSelectedSourceAggregate,
   verifyInputs = verifyReceiptInputs, now = () => performance.now()}) {
+  if (provenance !== null && !validRunProvenance(provenance)) throw invalidReceipt();
   const corpus = checkedDirectory(root), receipts = checkedDirectory(receiptDirectory);
   if (!outsideCorpus(corpus.canonical, receipts.canonical)) throw invalidReceipt();
   const directory = receipts.canonical;
@@ -154,7 +179,7 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
     for (let index = 0; index < groups.length; index++) {
       const single = {...request, profile: {...request.profile, addons: [groups[index]]}};
       const started = now();
-      const digest = groupDigest(request, groups[index], runtimeId, identity);
+      const digest = groupDigest(request, groups[index], runtimeId, identity, provenance);
       let aggregate = null, inputs = null, code = null, observer = null, integrity = null;
       let phase = 'prepareGroup', subcode = 'unknown';
       try {
@@ -221,7 +246,8 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
       passed: 0, incomplete: 0, faulted: 0};
     for (const aggregate of completed) counts[{passed: 'passed', incomplete: 'incomplete', failed: 'faulted'}[aggregate.status]]++;
     const status = counts.threw > 0 || counts.faulted > 0 ? 'failed' : counts.incomplete > 0 ? 'incomplete' : 'passed';
-    const batch = {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-batch', aggregation: 'sum-of-per-group-runs',
+    const batch = {schemaVersion: BATCH_SCHEMA_VERSION, kind: 'selected-source-batch', aggregation: 'sum-of-per-group-runs',
+      provenance,
       status, groups: counts, timing: {totalGroupMilliseconds: timings.reduce((sum, value) => sum + value, 0),
         maximumGroupMilliseconds: Math.max(0, ...timings), perGroupMilliseconds: timings},
       groupFailuresByCode,

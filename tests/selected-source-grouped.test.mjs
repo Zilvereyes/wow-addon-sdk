@@ -8,6 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createSelectedSourceCounts} from '../scripts/selected-source-accounting.mjs';
 import {receiptDigest} from '../scripts/selected-source-grouped-receipt.mjs';
+import {createSourceIdentity} from '../scripts/selected-source-provenance.mjs';
 import {createSelectedSourceHost} from '../scripts/selected-source-host.mjs';
 import {context} from './selected-source-engine-fixtures.mjs';
 import {groupDigest, groupFileName, mergeAggregates, runGroupedSelectedSources} from '../scripts/selected-source-grouped.mjs';
@@ -228,9 +229,43 @@ function profiles(base, names) {
 }
 const profileArgs = paths => ['--graph-profile', paths.graph, '--resolution-profile', paths.resolution,
   '--xml-provider-profile', paths.xml, '--xml-inline-lua-profile', paths.inline];
+const profileDigest = filename => createHash('sha256').update(fs.readFileSync(filename)).digest('hex');
 const snapshot = root => Object.fromEntries(fs.readdirSync(root, {recursive: true}).filter(name => fs.statSync(path.join(root, name)).isFile())
   .sort().map(name => [name, createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex')]));
 const execute = (script, args) => spawnSync(process.execPath, [script, ...args], {encoding: 'utf8', timeout: 180000, windowsHide: true});
+
+test('source provenance captures raw tracked bytes despite lossy textconv configuration', () => temporary(base => {
+  const repository = path.join(base, 'repository'); fs.mkdirSync(repository);
+  const git = (args, options = {}) => {
+    const result = spawnSync('git', args, {cwd: repository, encoding: 'utf8', ...options});
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  git(['init', '--quiet']); git(['config', 'user.name', 'SDK test']); git(['config', 'user.email', 'sdk-test@example.invalid']);
+  fs.writeFileSync(path.join(repository, '.gitattributes'), '*.lua diff=lossy\n');
+  const source = path.join(repository, 'input.lua'); fs.writeFileSync(source, 'Before=1\n');
+  git(['add', '.']); git(['commit', '--quiet', '-m', 'fixture']);
+  // Git appends the input filename to textconv commands; printf ignores it,
+  // so both versions collapse to identical converted output if textconv runs.
+  git(['config', 'diff.lossy.textconv', 'printf same']);
+  const first = createSourceIdentity(repository);
+  fs.writeFileSync(source, 'After=2\n');
+  const second = createSourceIdentity(repository);
+  assert.notEqual(first.trackedDiffSha256, second.trackedDiffSha256,
+    'configured lossy textconv cannot hide a tracked source change');
+  assert.deepEqual(Object.keys(second).sort(), ['commit', 'trackedDiffSha256']);
+}));
+
+test('source provenance pipes Git output and replaces failures without stderr details', () => {
+  const observations = [];
+  const failure = Object.assign(new Error('private checkout path'), {stderr: Buffer.from('fatal: C:\\\\Users\\\\private')});
+  assert.throws(() => createSourceIdentity('C:\\\\private\\\\repo', (file, args, options) => {
+    observations.push({file, args, options}); throw failure;
+  }), error => error.message === 'Unable to capture selected-source provenance.' && !error.message.includes('private'));
+  assert.equal(observations.length, 1);
+  assert.deepEqual(observations[0].options.stdio, ['ignore', 'pipe', 'pipe']);
+  assert.deepEqual(observations[0].args, ['rev-parse', '--verify', 'HEAD']);
+});
 
 test('actual per-group CLI sums to the same additive counts as one full run and resumes from receipts', () => temporary(async base => {
   const names = ['DemoOne', 'DemoTwo', 'DemoThree'], root = path.join(base, 'private-installation');
@@ -247,11 +282,23 @@ test('actual per-group CLI sums to the same additive counts as one full run and 
   const whole = execute(full, [root, ...profileArgs(paths), '--lua-input-profile', 'corpus-files']);
   assert.equal(whole.status, 0, whole.stderr);
   const expected = JSON.parse(whole.stdout);
-  const args = [root, ...profileArgs(paths), '--receipt-directory', receipts, '--lua-input-profile', 'corpus-files', '--runtime-id', 'authored-release'];
+  const clientArgs = ['--client-family', 'classic-era', '--client-version', '1.15.9', '--client-build', '70576',
+    '--client-interface', '11509', '--client-project', '2'];
+  const args = [root, ...profileArgs(paths), '--receipt-directory', receipts, '--lua-input-profile', 'corpus-files',
+    '--runtime-id', 'authored-release', ...clientArgs];
   const one = execute(grouped, args);
   assert.equal(one.status, 0, one.stderr); assert.equal(one.stderr, '');
   const batch = JSON.parse(one.stdout);
   assert.equal(batch.kind, 'selected-source-batch'); assert.equal(batch.aggregation, 'sum-of-per-group-runs');
+  assert.equal(batch.schemaVersion, 3);
+  assert.match(batch.provenance.source.commit, /^[0-9a-f]{40,64}$/u);
+  assert.match(batch.provenance.source.trackedDiffSha256, /^[0-9a-f]{64}$/u);
+  assert.deepEqual(batch.provenance.runtime, {node: process.version, platform: process.platform, arch: process.arch});
+  assert.deepEqual(batch.provenance.client, {family: 'classic-era', version: '1.15.9', build: 70576,
+    interfaceVersion: 11509, project: 2});
+  assert.deepEqual(batch.provenance.profileDigests, {graph: profileDigest(paths.graph), resolution: profileDigest(paths.resolution),
+    xmlProvider: profileDigest(paths.xml), xmlInlineLua: profileDigest(paths.inline)});
+  assert.equal(batch.provenance.luaInputProfile, 'corpus-files');
   assert.deepEqual(batch.groups, {total: 3, completed: 3, threw: 0, resumed: 0, passed: 3, incomplete: 0, faulted: 0});
   assert.equal(batch.status, 'passed');
   for (const key of ['requestedGroups', 'selected', 'explicitCandidateRows', 'selectedCandidateRows']) assert.equal(batch.aggregate.selection[key], expected.selection[key], key);
@@ -274,6 +321,10 @@ test('actual per-group CLI sums to the same additive counts as one full run and 
   assert.equal(partial.groups.resumed, 2); assert.deepEqual(partial.aggregate, batch.aggregate);
   const forced = JSON.parse(execute(grouped, [...args, '--no-resume']).stdout);
   assert.equal(forced.groups.resumed, 0); assert.deepEqual(forced.aggregate, batch.aggregate);
+  const changedClient = [...args]; changedClient[changedClient.indexOf('--client-version') + 1] = '1.15.10';
+  const newIdentity = JSON.parse(execute(grouped, changedClient).stdout);
+  assert.equal(newIdentity.groups.resumed, 0);
+  assert.equal(newIdentity.provenance.client.version, '1.15.10');
   assert.deepEqual(snapshot(root), before);
 }));
 
@@ -283,7 +334,9 @@ test('per-group CLI requires the receipt directory and the exact flag set', () =
   const valid = [root, ...profileArgs(paths), '--receipt-directory', receipts];
   const failure = {status: 2, stdout: '', stderr: 'Invalid selected-source graph input.\n'};
   for (const bad of [valid.slice(0, -2), [...valid, '--receipt-directory', receipts], [...valid, '--output', 'x'], [...valid, '--runtime-id', 'bad id'],
-    [...valid, '--lua-input-profile', 'bounded'], ['relative', ...valid.slice(1)], [...valid, '--no-resume', '--no-resume']]) {
+    [...valid, '--lua-input-profile', 'bounded'], [...valid, '--client-family', 'classic-era'],
+    [...valid, '--client-family', 'classic', '--client-version', '1.2', '--client-build', '2', '--client-interface', '3', '--client-project', '0'],
+    ['relative', ...valid.slice(1)], [...valid, '--no-resume', '--no-resume']]) {
     const result = execute(grouped, bad);
     assert.deepEqual({status: result.status, stdout: result.stdout, stderr: result.stderr}, failure);
   }
