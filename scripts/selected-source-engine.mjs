@@ -1,4 +1,4 @@
-/** Private selected-source trace. Resolver/public aggregate composition is separate. */
+﻿/** Private selected-source trace. Resolver/public aggregate composition is separate. */
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {getGraphRequest} from './selected-source-context.mjs';
@@ -31,7 +31,7 @@ const classify = error => {
   return ['resource', 'invariant', 'worker', 'backend', 'encoding', 'read'].includes(error?.kind) ? error.kind : 'read';
 };
 
-export async function traceSelectedSources(context, host, {keepXmlSyntax = true} = {}) {
+export async function traceSelectedSources(context, host, {keepXmlSyntax = true, beforeClose} = {}) {
   let request, limits, shared, budget;
   try {
     request = getGraphRequest(context); limits = request.profile.limits;
@@ -519,6 +519,7 @@ export async function traceSelectedSources(context, host, {keepXmlSyntax = true}
   } finally {
     detachReclaimer?.();
     discardTraversalData();
+    try {await beforeClose?.(trace);} catch {trace.fatal = 'observer';}
     try {await host.close();} catch {
       trace.fatal = 'worker'; emergency.code = 'SGRAPH0007'; if (!trace.issues.includes(emergency)) trace.issues.push(emergency);
       for (const group of trace.groups) {group.graphComplete = false; group.analysisComplete = false; group.resolutionEligible = false;}
