@@ -404,6 +404,11 @@ test('a single-cause AggregateError preserves its fixed group subcode', () => {
   const wrapped = new AggregateError([Object.assign(new Error('graph-attributes-reap'), {code: 'graph-native-attributes'})]);
   assert.equal(groupFailureSubcode(wrapped), 'graph-attributes-reap');
   assert.equal(groupFailureSubcode(new AggregateError([Error('graph-attributes-reap'), Error('graph-attributes-timeout')])), 'unknown');
+  const native = Error('graph-analysis-reap');
+  const graphPhase = Object.assign(new Error('analysis failed', {cause: native}), {phase: 'traceGraph'});
+  assert.equal(groupFailureSubcode(new AggregateError([graphPhase])), 'graph-analysis-reap');
+  const reverseOrder = new AggregateError([Object.assign(Error('phase wrapper'), {phase: 'traceGraph', cause: native})]);
+  assert.equal(groupFailureSubcode(reverseOrder), 'graph-analysis-reap');
 });
 
 test('merged group failure details sum only fixed phase and subcode pairs', () => {
