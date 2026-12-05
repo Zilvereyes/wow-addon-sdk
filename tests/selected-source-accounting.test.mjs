@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {traceSelectedSources} from '../scripts/selected-source-engine.mjs';
 import {composeGraphResolution} from '../scripts/selected-source-resolution.mjs';
-import {buildSelectedSourceAggregate} from '../scripts/selected-source-accounting.mjs';
+import {buildSelectedSourceAggregate, createSelectedSourceCounts, validSelectedSourceCounts} from '../scripts/selected-source-accounting.mjs';
 import {createGraphBudget} from '../scripts/selected-source-budget.mjs';
 import {emptyGraphCalls} from '../scripts/selected-source-analysis.mjs';
 import {getGraphRequest} from '../scripts/selected-source-context.mjs';
@@ -201,4 +201,16 @@ test('histogram keys are explicitly allowlisted and exhausted budgets cannot emi
   assert.throws(limited.aggregate, error => error.code === 'SGRAPH0005');
   const fatal = unit(); fatal.trace.fatal = 'worker'; fatal.trace.issues.push({code: 'SGRAPH0007'});
   const result = fatal.aggregate(); assert.equal(result.status, 'failed'); assert.equal(result.completeUnderPolicy, false); assert.deepEqual(result.issuesByCode, {SGRAPH0007: 1});
+});
+
+test('legacy completed counts may omit only the new failure detail histogram', () => {
+  const legacy = createSelectedSourceCounts();
+  delete legacy.failureDetailsByCode;
+  assert.equal(validSelectedSourceCounts(legacy), true);
+  const incompleteShape = {...legacy}; delete incompleteShape.issuesByCode;
+  assert.equal(validSelectedSourceCounts(incompleteShape), false);
+  const unknownEmptyPhase = {...createSelectedSourceCounts(), failureDetailsByCode: {'private-phase': {}}};
+  assert.equal(validSelectedSourceCounts(unknownEmptyPhase), false);
+  const knownEmptyPhase = {...createSelectedSourceCounts(), failureDetailsByCode: {analyzeSource: {}}};
+  assert.equal(validSelectedSourceCounts(knownEmptyPhase), true);
 });
