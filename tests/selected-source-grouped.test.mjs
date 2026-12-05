@@ -245,7 +245,9 @@ test('source provenance captures raw tracked bytes despite lossy textconv config
   fs.writeFileSync(path.join(repository, '.gitattributes'), '*.lua diff=lossy\n');
   const source = path.join(repository, 'input.lua'); fs.writeFileSync(source, 'Before=1\n');
   git(['add', '.']); git(['commit', '--quiet', '-m', 'fixture']);
-  git(['config', 'diff.lossy.textconv', 'echo same']);
+  // Git appends the input filename to textconv commands; printf ignores it,
+  // so both versions collapse to identical converted output if textconv runs.
+  git(['config', 'diff.lossy.textconv', 'printf same']);
   const first = createSourceIdentity(repository);
   fs.writeFileSync(source, 'After=2\n');
   const second = createSourceIdentity(repository);
