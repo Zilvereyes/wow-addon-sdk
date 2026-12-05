@@ -18,6 +18,20 @@
 3. The four graph implementation PRs #48/#51/#52/#53 are `CLEAN`; exact-head CI passed on Ubuntu 24.04 and Windows × Node 22/24. The integrated #53 head also passed the full local Windows Node 26.14.0 gate: 727 tests, 723 passed, 4 Linux-only tests skipped, 0 failed; architecture, dependencies, API, exports and licensed package-content gates passed.
 4. The read-only Classic Era inventory and bounded loader observation are recorded in [PR #58](https://github.com/Zilvereyes/wow-addon-sdk/pull/58), current head `91dbe190db2f31d020b8d4e350d9bd6f1be5820d`, based on source commit `648e97fcede2aeddac65dca346a6fc43914b0928`; its inventory report originated at `da0ee7abc9a102389821ec6190d5e53202d07878`. Static inventory remains explicitly incomplete (`fullParsing=false`) with parser/projection residuals. The selected-source grouped run under #53 at `574f56eb7a52c45327f611208a4d0369c5f0b94d` has completed with a failed acceptance result, not a pass. Its reconciled totals, integrity residuals and remaining evidence gaps are recorded below and in [Issue #11](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuecomment-7427999524).
 5. First consumer [vscode-wow-toc PR #15](https://github.com/Zilvereyes/vscode-wow-toc/pull/15), head `50bf593ef7538b535929adea84fd4a2c1a37d63c`, has Windows/Ubuntu tests and CodeQL passing. Its regression tests assert that `EACCES` remains unverifiable while `ENOENT` alone produces a missing-file diagnostic. The local VS Code 1.149 extension-host pilot passed missing Include/Script diagnostics, UTF-16 ranges after astral Unicode, and unknown-condition suppression; this pilot is not currently a CI check. The Classic Era loader probe has since run on version 1.15.9 / build 70576 / interface 11509 / project 2 with fixture commit `da0ee7abc9a102389821ec6190d5e53202d07878`: TOC Lua, `[Family] Classic`, `[Game] Vanilla`, and direct/nested XML Script/Include paths relative to the containing XML file loaded; corresponding AddOns-root-relative variants did not. This is bounded evidence for one build and fixture, not a universal client policy; resolver profiles remain unchanged pending separate contract review. See the [Issue #11 probe record](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuecomment-7426292822). Keep synthetic CI separate from installed-corpus evidence.
+
+The user's actual in-game probe output for that same Classic Era build independently reports the following outcomes (unrelated chat and AddOn output omitted):
+
+| Probe case | Observed result |
+| --- | --- |
+| TOC Lua entry | loaded |
+| TOC `[Family]` variable | loaded |
+| TOC `[Game]` variable | loaded |
+| Direct and nested XML Script paths relative to the XML directory | loaded |
+| XML Include, XML Script-through-Include, and XML Lua-include paths relative to the XML directory | loaded |
+| Direct and nested XML Script paths relative to the AddOns root | not loaded |
+| XML Include, XML Script-through-Include, and XML Lua-include paths relative to the AddOns root | not loaded |
+
+This corroborates the fixture result on one user-reported build. It remains a single-client observation; it does not set a default policy or justify widening the SDK's public API. The client-specific consumer policy remains an explicit, reviewable decision.
 6. Evaluate editor dependencies separately. The VS Code extensions pin the SDK by commit, and this evidence process does not require changing that pin.
 
 ### Classic Era grouped source run — 2026-12-05
