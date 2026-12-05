@@ -271,6 +271,8 @@ A thrown group has `phase` and `subcode` in its `.failed.json` receipt. The batc
 
 The authored regression test compares the sum of three independent groups with one full run for the additive counts it checks. It also checks resume, tampered receipts, digest invalidation and that no private text reaches a receipt.
 
+The latest full selected Classic Era grouped run (100 groups, read-only, build 70576) completed with verified per-language accounting and final source/directory integrity, but returned `failed` because of syntax diagnostics and unresolved/unsupported graph references. See the [dated aggregate and residual report](REVIEW-SELECTED-SOURCE-CORPUS.md); local profiles, receipts and corpus data remain private.
+
 
 ### Integrity observation per group (issue #11, step 7, task 2)
 
