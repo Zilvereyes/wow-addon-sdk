@@ -13,6 +13,7 @@ const analysisCodes = new Set([
 ]);
 const nativePhases = new Set(['listDirectory', 'readSource', 'verifyDirectory', 'verifySource']);
 const graphPhases = new Set(['traceGraph', 'composeResolution', 'buildAggregate']);
+const corpusFailurePhases = new Set([...nativePhases, 'analyzeSource', 'closeHost']);
 const groupCodes = new Set(['SGRAPH0005', 'SGRAPH0007', 'ERR_ASSERTION', 'grouped-receipt',
   'grouped-fingerprint', 'grouped-source-changed', 'grouped-integrity', 'graph-native-budget', 'unknown']);
 
@@ -26,6 +27,7 @@ export function analysisSubcode(error) {
 }
 
 export function groupFailureSubcode(error) {
+  while (error instanceof AggregateError && error.errors.length === 1) error = error.errors[0];
   if (graphPhases.has(error?.phase)) error = error.cause;
   if (error?.code === 'graph-native-attributes' || attributeCodes.has(error?.message)) return attributeSubcode(error);
   const analysis = analysisSubcode(error);
@@ -37,7 +39,12 @@ export function graphFailurePhase(error, fallback) {
   return graphPhases.has(error?.phase) ? error.phase : fallback;
 }
 
+export function isCorpusFailurePhase(phase) {
+  return corpusFailurePhases.has(phase);
+}
+
 export function isCorpusFailureCode(phase, subcode) {
+  if (!isCorpusFailurePhase(phase)) return false;
   if (nativePhases.has(phase)) return attributeCodes.has(subcode);
   if (phase === 'analyzeSource') return analysisCodes.has(subcode) || subcode === 'unknown';
   if (phase === 'closeHost') return attributeCodes.has(subcode) || analysisCodes.has(subcode) || subcode === 'unknown';
