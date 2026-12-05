@@ -182,7 +182,11 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         }
 
         const host = await createHost(root, context, {now, began: started});
-        observer = observeGroupIntegrity(host, root, context);
+        try {observer = observeGroupIntegrity(host, root, context);}
+        catch (error) {
+          try {await host.close();} catch { /* Preserve the observer-construction failure. */ }
+          throw error;
+        }
         aggregate = await analyze(single, observer.host, {
           onBeforeClose: async () => {integrity = await observer.finish(); integrityFinished = true;},
           onVerifiedInputs: trace => {
@@ -242,3 +246,4 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
     return {report: batch, exitCode: status === 'passed' ? 0 : 1};
   }
 }
+
