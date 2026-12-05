@@ -8,6 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createSelectedSourceCounts} from '../scripts/selected-source-accounting.mjs';
 import {receiptDigest} from '../scripts/selected-source-grouped-receipt.mjs';
+import {createSourceIdentity} from '../scripts/selected-source-provenance.mjs';
 import {createSelectedSourceHost} from '../scripts/selected-source-host.mjs';
 import {context} from './selected-source-engine-fixtures.mjs';
 import {groupDigest, groupFileName, mergeAggregates, runGroupedSelectedSources} from '../scripts/selected-source-grouped.mjs';
@@ -232,6 +233,37 @@ const profileDigest = filename => createHash('sha256').update(fs.readFileSync(fi
 const snapshot = root => Object.fromEntries(fs.readdirSync(root, {recursive: true}).filter(name => fs.statSync(path.join(root, name)).isFile())
   .sort().map(name => [name, createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex')]));
 const execute = (script, args) => spawnSync(process.execPath, [script, ...args], {encoding: 'utf8', timeout: 180000, windowsHide: true});
+
+test('source provenance captures raw tracked bytes despite lossy textconv configuration', () => temporary(base => {
+  const repository = path.join(base, 'repository'); fs.mkdirSync(repository);
+  const git = (args, options = {}) => {
+    const result = spawnSync('git', args, {cwd: repository, encoding: 'utf8', ...options});
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+  git(['init', '--quiet']); git(['config', 'user.name', 'SDK test']); git(['config', 'user.email', 'sdk-test@example.invalid']);
+  fs.writeFileSync(path.join(repository, '.gitattributes'), '*.lua diff=lossy\n');
+  const source = path.join(repository, 'input.lua'); fs.writeFileSync(source, 'Before=1\n');
+  git(['add', '.']); git(['commit', '--quiet', '-m', 'fixture']);
+  git(['config', 'diff.lossy.textconv', 'echo same']);
+  const first = createSourceIdentity(repository);
+  fs.writeFileSync(source, 'After=2\n');
+  const second = createSourceIdentity(repository);
+  assert.notEqual(first.trackedDiffSha256, second.trackedDiffSha256,
+    'configured lossy textconv cannot hide a tracked source change');
+  assert.deepEqual(Object.keys(second).sort(), ['commit', 'trackedDiffSha256']);
+}));
+
+test('source provenance pipes Git output and replaces failures without stderr details', () => {
+  const observations = [];
+  const failure = Object.assign(new Error('private checkout path'), {stderr: Buffer.from('fatal: C:\\\\Users\\\\private')});
+  assert.throws(() => createSourceIdentity('C:\\\\private\\\\repo', (file, args, options) => {
+    observations.push({file, args, options}); throw failure;
+  }), error => error.message === 'Unable to capture selected-source provenance.' && !error.message.includes('private'));
+  assert.equal(observations.length, 1);
+  assert.deepEqual(observations[0].options.stdio, ['ignore', 'pipe', 'pipe']);
+  assert.deepEqual(observations[0].args, ['rev-parse', '--verify', 'HEAD']);
+});
 
 test('actual per-group CLI sums to the same additive counts as one full run and resumes from receipts', () => temporary(async base => {
   const names = ['DemoOne', 'DemoTwo', 'DemoThree'], root = path.join(base, 'private-installation');

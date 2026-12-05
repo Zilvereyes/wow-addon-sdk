@@ -3,9 +3,9 @@
  */
 import path from 'node:path';
 import fs from 'node:fs';
-import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {createSourceIdentity} from './selected-source-provenance.mjs';
 import {readBoundedFile} from './read-bounded-file.mjs';
 import {prepareGraphContext} from './selected-source-context.mjs';
 import {validateXmlProviderProfile} from './xml-provider-validation.mjs';
@@ -38,10 +38,7 @@ function clientIdentity(flags) {
 }
 function sourceIdentity() {
   const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const sourceCommit = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {cwd: repository, encoding: 'utf8'}).trim();
-  if (!/^[0-9a-f]{40,64}$/u.test(sourceCommit)) invalid();
-  const trackedDiff = execFileSync('git', ['diff', '--binary', 'HEAD', '--'], {cwd: repository, maxBuffer: 16 * 1024 * 1024});
-  return {commit: sourceCommit, trackedDiffSha256: digest(trackedDiff)};
+  return createSourceIdentity(repository);
 }
 let root, request, receiptDirectory, runtimeId = '', resume = true, provenance;
 try {
