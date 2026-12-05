@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto';
 import {createSelectedSourceCounts} from '../scripts/selected-source-accounting.mjs';
 import {receiptDigest} from '../scripts/selected-source-grouped-receipt.mjs';
 import {createSelectedSourceHost} from '../scripts/selected-source-host.mjs';
+import {groupFailureSubcode} from '../scripts/selected-source-failures.mjs';
 import {context} from './selected-source-engine-fixtures.mjs';
 import {groupDigest, groupFileName, mergeAggregates, runGroupedSelectedSources} from '../scripts/selected-source-grouped.mjs';
 
@@ -398,6 +399,12 @@ test('native helper failures keep fixed subcodes in failed group and batch recei
   }
   assert.deepEqual(result.report.groupFailuresByCode, {initializeHost: Object.fromEntries(subcodes.map(code => [code, 1]))});
 }));
+
+test('a single-cause AggregateError preserves its fixed group subcode', () => {
+  const wrapped = new AggregateError([Object.assign(new Error('graph-attributes-reap'), {code: 'graph-native-attributes'})]);
+  assert.equal(groupFailureSubcode(wrapped), 'graph-attributes-reap');
+  assert.equal(groupFailureSubcode(new AggregateError([Error('graph-attributes-reap'), Error('graph-attributes-timeout')])), 'unknown');
+});
 
 test('merged group failure details sum only fixed phase and subcode pairs', () => {
   const left = {...counts('passed'), failureDetailsByCode: {analyzeSource: {'graph-analysis-exit': 1}}};
