@@ -1,5 +1,7 @@
 # Local AddOn corpus testing
 
+Latest aggregate full-parser inventory: [Classic Era corpus snapshot, 2026-12-04](REVIEW-CLASSIC-ERA-INVENTORY-2026-12-04.md). Earlier sections retain their original dated snapshots.
+
 The inventory runner reads an explicitly supplied local directory. It discovers every TOC variant, including library and test manifests. Client selection is reported when a corresponding policy is supplied. Default mode parses TOC and inventories Lua/XML. The explicit `--lua-analysis` flag runs bounded Lua parsing and provider projection. The separate `--xml-analysis` flag runs XML syntax and provenance parsing. With `--xml-analysis`, request XML provider or inline Lua analysis by supplying the corresponding `--xml-provider-profile` and `--xml-inline-lua-profile` options as described below. Input code remains local and read-only throughout.
 
 ```powershell

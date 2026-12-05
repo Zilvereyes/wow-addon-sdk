@@ -1,0 +1,8 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Frame name="WoWAddonSDKLoaderProbeSubIncludedXml">
+        <Scripts>
+            <OnLoad>WoWAddonSDKLoaderProbeMark("xml-include:xml-directory-relative")</OnLoad>
+        </Scripts>
+    </Frame>
+    <Script file="NestedIncludeScript.lua" />
+</Ui>
