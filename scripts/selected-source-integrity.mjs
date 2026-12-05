@@ -7,8 +7,8 @@ import {createHash} from 'node:crypto';
 import {graphHostBudget, bindGraphHostBudget} from './selected-source-budget.mjs';
 
 export const INTEGRITY_PHASES = ['listDirectory', 'readSource', 'verifySource', 'verifyDirectory'];
-const NATIVE_CODES = new Set(['attributes', 'budget', 'busy', 'changed', 'closed', 'containment', 'directory',
-  'encoding', 'input', 'io', 'link', 'read', 'root'].map(value => `graph-native-${value}`));
+const NATIVE_CODES = new Set(['ambiguous', 'attributes', 'blocked', 'budget', 'busy', 'changed', 'closed', 'containment', 'directory',
+  'encoding', 'identity', 'input', 'io', 'link', 'missing', 'read', 'root', 'unsupported'].map(value => `graph-native-${value}`));
 const sha = value => createHash('sha256').update(value).digest('hex');
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -24,6 +24,16 @@ const bound = (key, fingerprint) => sha(key + '\0' + (fingerprint ?? 'unavailabl
 /** Wraps `host`; await finish() once after analysis to take guarded, bounded post-run observations. */
 export function observeGroupIntegrity(host, _root, context = null) {
   const files = new Map(), directories = new Map(), phases = emptyIntegrity().phases;
+  const budget = context ? graphHostBudget(host, context) : null;
+  let retainedRecords = 0, retainedUnits = 0;
+  if (budget) {budget.retain(2, 0); retainedRecords = 2;}
+  function remember(map, key, fingerprint, value) {
+    if (map.has(key)) return;
+    const records = 2, units = key.length + fingerprint.length;
+    budget?.retain(records, units);
+    try {map.set(key, value); retainedRecords += records; retainedUnits += units;}
+    catch (error) {budget?.release('retainedRecords', records); budget?.release('retainedStringUnits', units); throw error;}
+  }
   const noteFailure = (phase, error) => {
     phases[phase].rejected++;
     const code = NATIVE_CODES.has(error?.code) ? error.code : 'other';
@@ -31,18 +41,23 @@ export function observeGroupIntegrity(host, _root, context = null) {
   };
   const call = (phase, method, args, remember) => async () => {
     phases[phase].calls++;
-    try {const result = await method.apply(host, args); remember?.(result); return result;}
+    try {
+      const result = await method.apply(host, args);
+      try {remember?.(result); return result;}
+      catch (error) {host.releaseHandoff?.(result); throw error;}
+    }
     catch (error) {noteFailure(phase, error); throw error;}
   };
   const wrapped = Object.create(host);
   for (const name of Object.keys(host)) if (typeof host[name] === 'function') wrapped[name] = host[name].bind(host);
   if (typeof host.listDirectory === 'function') wrapped.listDirectory = (key, ...rest) =>
     call('listDirectory', host.listDirectory, [key, ...rest], result => {
-      if (!directories.has(key) && typeof result?.fingerprint === 'string') directories.set(key, result.fingerprint);
+      if (typeof result?.fingerprint === 'string') remember(directories, key, result.fingerprint, result.fingerprint);
     })();
   if (typeof host.readSource === 'function') wrapped.readSource = (key, ...rest) =>
     call('readSource', host.readSource, [key, ...rest], result => {
-      if (!files.has(key) && typeof result?.fingerprint === 'string') files.set(key, {fingerprint: result.fingerprint, maximumBytes: rest[0]});
+      if (typeof result?.fingerprint === 'string') remember(files, key, result.fingerprint,
+        {fingerprint: result.fingerprint, maximumBytes: rest[0]});
     })();
   if (typeof host.verifySource === 'function') wrapped.verifySource = async (key, ...rest) => {
     const result = await call('verifySource', host.verifySource, [key, ...rest])();
@@ -50,8 +65,11 @@ export function observeGroupIntegrity(host, _root, context = null) {
       phases.verifySource.falseResults++;
       const proof = files.get(key);
       if (proof) {
-        try {if ((await wrapped.readSource(key, proof.maximumBytes))?.fingerprint === proof.fingerprint) phases.verifySource.falseWithoutChange++;}
+        let probe;
+        try {probe = await wrapped.readSource(key, proof.maximumBytes);
+          if (probe?.fingerprint === proof.fingerprint) phases.verifySource.falseWithoutChange++;}
         catch { /* A denied guarded reread cannot establish that the source stayed unchanged. */ }
+        finally {if (probe) host.releaseHandoff?.(probe);}
       }
     }
     return result;
@@ -62,46 +80,61 @@ export function observeGroupIntegrity(host, _root, context = null) {
       phases.verifyDirectory.falseResults++;
       const fingerprint = directories.get(key);
       if (fingerprint !== undefined) {
-        try {if ((await wrapped.listDirectory(key))?.fingerprint === fingerprint) phases.verifyDirectory.falseWithoutChange++;}
+        let probe;
+        try {probe = await wrapped.listDirectory(key);
+          if (probe?.fingerprint === fingerprint) phases.verifyDirectory.falseWithoutChange++;}
         catch { /* A denied guarded relist cannot establish that the directory stayed unchanged. */ }
+        finally {if (probe) host.releaseHandoff?.(probe);}
       }
     }
     return result;
   };
-  if (context) {
-    const budget = graphHostBudget(host, context);
-    if (budget) bindGraphHostBudget(wrapped, budget, context);
-  }
+  if (budget) bindGraphHostBudget(wrapped, budget, context);
   let finished = false;
   return {host: wrapped, async finish() {
     if (finished) throw Error('Integrity observer already finished.');
     finished = true;
-    const before = [], after = [];
-    let unavailable = 0, changed = 0, directoriesUnavailable = 0, directoriesChanged = 0;
-    for (const [key, proof] of files) {
-      let later = null;
-      try {
-        const result = await wrapped.readSource(key, proof.maximumBytes);
-        if (typeof result?.fingerprint === 'string') later = result.fingerprint;
-        host.releaseHandoff?.(result);
-      } catch { /* The guarded native host denied or could not complete its bounded re-read. */ }
-      if (later === null) unavailable++;
-      else if (proof.fingerprint !== later) changed++;
-      before.push(bound(key, proof.fingerprint)); after.push(bound(key, later));
+    let digestRecords = 0, digestUnits = 0;
+    try {
+      const before = [], after = [];
+      const count = files.size;
+      // Bound the digest arrays, their strings and the joined input strings before allocation.
+      const requestedRecords = 2 + 2 * count, requestedUnits = 258 * count;
+      budget?.retain(requestedRecords, requestedUnits);
+      digestRecords = requestedRecords; digestUnits = requestedUnits;
+      let unavailable = 0, changed = 0, directoriesUnavailable = 0, directoriesChanged = 0;
+      for (const [key, proof] of files) {
+        let later = null, changedEvidence = false, result;
+        try {
+          result = await wrapped.readSource(key, proof.maximumBytes);
+          if (typeof result?.fingerprint === 'string') later = result.fingerprint;
+        } catch (error) {changedEvidence = error?.code === 'graph-native-changed';}
+        finally {if (result) host.releaseHandoff?.(result);}
+        if (changedEvidence) changed++;
+        else if (later === null) unavailable++;
+        else if (proof.fingerprint !== later) changed++;
+        before.push(bound(key, proof.fingerprint)); after.push(bound(key, later));
+      }
+      for (const [key, fingerprint] of directories) {
+        let later = null, changedEvidence = false, result;
+        try {
+          result = await wrapped.listDirectory(key);
+          if (typeof result?.fingerprint === 'string') later = result.fingerprint;
+        } catch (error) {changedEvidence = error?.code === 'graph-native-changed';}
+        finally {if (result) host.releaseHandoff?.(result);}
+        if (changedEvidence) directoriesChanged++;
+        else if (later === null) directoriesUnavailable++;
+        else if (fingerprint !== later) directoriesChanged++;
+      }
+      return {filesObserved: files.size, hashUnavailable: unavailable, changedDuringGroup: changed,
+        directoriesObserved: directories.size, directoriesUnavailable, directoriesChangedDuringGroup: directoriesChanged,
+        contentDigestBefore: sha(before.sort().join('\n')), contentDigestAfter: sha(after.sort().join('\n')), phases};
+    } finally {
+      if (budget && digestRecords) {budget.release('retainedRecords', digestRecords); budget.release('retainedStringUnits', digestUnits);}
+      files.clear(); directories.clear();
+      if (budget && retainedRecords) {budget.release('retainedRecords', retainedRecords); budget.release('retainedStringUnits', retainedUnits);}
+      retainedRecords = 0; retainedUnits = 0;
     }
-    for (const [key, fingerprint] of directories) {
-      let later = null;
-      try {
-        const result = await wrapped.listDirectory(key);
-        if (typeof result?.fingerprint === 'string') later = result.fingerprint;
-        host.releaseHandoff?.(result);
-      } catch { /* The guarded native host denied or could not complete its bounded re-list. */ }
-      if (later === null) directoriesUnavailable++;
-      else if (fingerprint !== later) directoriesChanged++;
-    }
-    return {filesObserved: files.size, hashUnavailable: unavailable, changedDuringGroup: changed,
-      directoriesObserved: directories.size, directoriesUnavailable, directoriesChangedDuringGroup: directoriesChanged,
-      contentDigestBefore: sha(before.sort().join('\n')), contentDigestAfter: sha(after.sort().join('\n')), phases};
   }};
 }
 
@@ -136,3 +169,4 @@ export function sumIntegrity(summaries) {
   }
   return {...total, groupsWithChange};
 }
+
