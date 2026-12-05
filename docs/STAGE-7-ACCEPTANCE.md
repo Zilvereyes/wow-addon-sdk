@@ -34,7 +34,19 @@ The run used `sum-of-per-group-runs`: 110 requested groups, 110 completed receip
 
 All three approved equations reconcile exactly: found + explicitly referenced outside discovery = eligible + not requested. The language-specific inputs/outputs are TOC 46,484 + 0 = 223 + 46,261; Lua 645,492 + 0 = 1,533 + 643,959; XML 123,063 + 0 = 182 + 122,881. Receipt revalidation found 110/110 indexes and payload digests valid, zero digest mismatches, the batch aggregate equal to a fresh merge of all group aggregates, and stdout equal to the saved batch receipt.
 
-Direct API call/return counts were `parseToc` 216/216, `parseXml` 182/182, `analyzeLua` 1,543/1,543, `analyzeXml` 164/164 and `mapXmlValueRanges` 12/12. Inline Lua found and attempted 12 bodies, validated 12 source mappings across 14 original parts, and accepted all 12 syntax checks; two mappings were lexically incomplete. These are aggregate range-validation counts; the batch receipt does not preserve individual corpus diagnostic spans, so it does not prove a line-by-line range audit for every emitted diagnostic.
+Direct API call/return counts were `parseToc` 216/216, `parseXml` 182/182, `analyzeLua` 1,543/1,543, `analyzeXml` 164/164 and `mapXmlValueRanges` 12/12. Inline Lua found and attempted 12 bodies, validated 12 source mappings across 14 original parts, and accepted all 12 syntax checks; two mappings were lexically incomplete. The aggregate receipt does not preserve every individual diagnostic span. A separate bounded read-only pass now records one actual diagnostic span from each TOC, Lua and XML parser input; this is a concrete range witness, not a line-by-line audit of every emitted diagnostic.
+
+#### Redacted corpus source-range witnesses
+
+The witness pass ran locally against the selected Classic Era corpus using Node v26.14.0 and the built SDK APIs. It stopped at the first diagnostic found for each language. Each public sample ID is `SHA-256(root-relative path || NUL || UTF-8 parser input)`; only the digest, diagnostic code and positions are retained here. The private root, profile, source paths and bytes remain local. Positions are zero-based UTF-16 code units, end-exclusive, independently converted back to offsets in the exact parser input; each range was within the input bounds.
+
+| API | Sample ID | Diagnostic | Start (line, column) | End (line, column) | Absolute UTF-16 offsets |
+| --- | --- | --- | --- | --- | --- |
+| `parseToc` | `520264686c5fa63586965050857273055e90f003b43c429b87aa2d20a49e995b` | `TOC0004` warning | (8, 19) | (8, 19) | [278, 278) |
+| `analyzeLua` | `2eef105e233e1abce89310124f443e2c324d7dcdaab5cea09649b344d17221b7` | `LUA0004` warning | (97, 19) | (97, 29) | [2313, 2323) |
+| `parseXml` | `f3657859a4ed9638930406c35eb932f9a5b92557de8965b69991de09b726e191` | `XML0002` error | (0, 57) | (0, 57) | [57, 57) |
+
+`TOC0004` is the parser's empty-list-item warning, `LUA0004` marks a syntax-tree construct outside the conservative Lua projection, and `XML0002` reports invalid XML syntax or namespace constraints. The TOC and XML diagnostics are zero-width insertion/error anchors; the Lua diagnostic covers ten UTF-16 code units. These samples establish actual corpus source positions and end-exclusive UTF-16 accounting for all three parser APIs. They do not change the failed batch verdict or resolve its discovery/integrity residuals.
 
 No selected source content change was confirmed (`changedDuringGroup=0`; per-language changed counts are zero), but integrity was not clean: one hash was unavailable, three source verification attempts returned false, and six native source reads were rejected (five `graph-native-changed`, one `graph-native-input`). Discovery was incomplete: 1,311 directory-list operations were rejected as `graph-native-changed`, and directory verification returned 9,908 false results (9,822 recorded as false without a source change). The report does not establish a common external cause. Aggregate issue counts were `SGRAPH0006` 11,222, `SGRAPH0008` 18 and `SGRAPH0002` 14.
 
