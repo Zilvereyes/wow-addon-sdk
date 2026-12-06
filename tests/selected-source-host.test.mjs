@@ -85,6 +85,40 @@ test('an expired operation retains an attribute timeout detail without changing 
   });
 }));
 
+
+test('an initialization attribute timeout keeps its budget code and fixed detail', () => fixture(async root => {
+  let now = 0;
+  const config = requested({operationMilliseconds: 100});
+  const inspectorFactory = () => ({
+    async inspect() {now = 100; throw Error('graph-attributes-timeout');},
+    async close() {},
+  });
+  await assert.rejects(createSelectedSourceHost(root, config, {inspectorFactory, now: () => now}), error => {
+    assert.equal(error.code, 'graph-native-budget');
+    assert.equal(error.subcode, 'graph-attributes-timeout');
+    assert.deepEqual(error.failureDetailsByCode, {initializeHost: {'graph-attributes-timeout': 1}});
+    return true;
+  });
+}));
+
+test('a budget already expired before attribute inspection adds no inspection detail', () => fixture(async root => {
+  let now = 0, inspections = 0;
+  const config = requested({operationMilliseconds: 100});
+  const inspectorFactory = () => ({
+    async inspect(paths) {inspections++; return paths.map(() => ({ok: true, reparsePoint: false}));},
+    async close() {},
+  });
+  const host = await createSelectedSourceHost(root, config, {inspectorFactory, now: () => now});
+  const initializedInspections = inspections;
+  now = 100;
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(config), host), error => {
+    assert.equal(error.code, 'SGRAPH0005');
+    assert.deepEqual(error.failureDetailsByCode, {});
+    return true;
+  });
+  assert.equal(inspections, initializedInspections);
+}));
+
 test('composed host operation clock starts before traversal and cannot reset after bootstrap', () => fixture(async root => {
   let now = 0, opened = 0;
   const io = {...fs, openSync(...args) {opened++; return fs.openSync(...args);}};

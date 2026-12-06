@@ -39,7 +39,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
   const root=path.resolve(rootInput),started=now(),inspector=inspectorFactory?inspectorFactory():null;
   const directories=new Map(),sources=new Map(),invalidDirectories=new Set(),invalidSources=new Set(),ancestors=[];
   const handoffs=transientHandoffs?new WeakMap():null;
-  let closed=false,busy=false,canonicalRoot,entriesSeen=0,records=0,stringUnits=0,chargedReadBytes=0,consumedReadBytes=0;
+  let closed=false,busy=false,initializing=true,canonicalRoot,entriesSeen=0,records=0,stringUnits=0,chargedReadBytes=0,consumedReadBytes=0;
   function report(operation,outcome,error,check=null){
     if(!onFailure||!operation)return;
     try{
@@ -83,12 +83,19 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     return stat;
   }
   async function inspectAttributes(paths){
+    const allowance=remaining();
     let rows;
-    try{rows=await inspector.inspect(paths,remaining());}
+    try{rows=await inspector.inspect(paths,allowance);}
     catch(error){
       const subcode=attributeSubcode(error);
       try{check();}
-      catch(expired){if(expired?.code==='graph-native-budget')expired.subcode=subcode;throw expired;}
+      catch(expired){
+        if(expired?.code==='graph-native-budget'){
+          expired.subcode=subcode;
+          if(initializing)expired.failureDetailsByCode={initializeHost:{[subcode]:1}};
+        }
+        throw expired;
+      }
       fail('attributes',null,subcode);
     }
     if(!Array.isArray(rows)||rows.length!==paths.length)fail('attributes',null,'graph-attributes-protocol');
@@ -289,6 +296,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     if(error?.code?.startsWith('graph-native-'))throw error;
     fail('root');
   }
+  initializing=false;
   return{
     resolvePath:async(relative,options={})=>{
       try{return await exclusive(async()=>{
