@@ -263,7 +263,14 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         const host = await createHost(root, context, {now, began: started});
         try {observer = observeGroupIntegrity(host, root, context);}
         catch (error) {
-          try {await host.close();} catch { /* Preserve the observer-construction failure. */ }
+          try {await host.close();} catch (cleanupError) {
+            const details = safeFailureDetails(error?.failureDetailsByCode);
+            countFailure(details, 'closeHost', groupFailureSubcode(cleanupError));
+            if (error && typeof error === 'object') error.failureDetailsByCode = details;
+            else error = Object.assign(Error('Group integrity observer initialization failed.'), {
+              cause: error, failureDetailsByCode: details,
+            });
+          }
           throw error;
         }
         phase = 'analyzeGroup';
@@ -298,6 +305,11 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         failureDetailsByCode = safeFailureDetails(aggregate.failureDetailsByCode);
         sumFailureDetails(failureDetailsByCode, replayFailureDetailsByCode);
         aggregate = null; code = subcode = 'grouped-source-changed'; phase = 'integrity';
+      }
+      if (aggregate && Object.keys(replayFailureDetailsByCode).length > 0) {
+        const details = safeFailureDetails(aggregate.failureDetailsByCode);
+        sumFailureDetails(details, replayFailureDetailsByCode);
+        aggregate.failureDetailsByCode = details;
       }
       const durationMilliseconds = Math.max(0, Math.round(now() - started));
       const parentPeakRssKiB = Math.max(0, Math.round(process.resourceUsage().maxRSS));

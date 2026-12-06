@@ -634,6 +634,41 @@ test('replay helper failures survive fresh-analysis integrity rejection', () => 
   assert.equal(failure.code, 'grouped-source-unavailable');
 }));
 
+test('replay helper failures remain visible when fresh analysis succeeds', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['ReplayRecovered']);
+  const replayDetails = {listDirectory: {'graph-attributes-timeout': 1}};
+  let hostCalls = 0;
+  const run = () => runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    ...seams(() => counts('passed')),
+    createHost: async () => ({nativeFailures: ++hostCalls === 2 ? replayDetails : {}, async close() {}}),
+    verifyInputs: async () => hostCalls === 2 ? false : true,
+  });
+  assert.equal((await run()).report.status, 'passed');
+  const recovered = await run();
+  assert.equal(recovered.report.status, 'passed');
+  assert.deepEqual(recovered.report.aggregate.failureDetailsByCode, replayDetails);
+  const receipt = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
+  assert.deepEqual(receipt.aggregate.failureDetailsByCode, replayDetails);
+}));
+
+test('observer setup preserves host-close failure diagnostics', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['ObserverCloseFailure']);
+  const observerError = Object.assign(Error('observer setup failed'), {code: 'grouped-receipt'});
+  const closeError = Error('graph-analysis-reap');
+  const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    prepare: () => ({}), analyze: async () => {throw Error('Unexpected analysis');},
+    createHost: async () => {
+      const host = {async close() {throw closeError;}};
+      Object.defineProperty(host, 'listDirectory', {get() {throw observerError;}});
+      return host;
+    },
+  });
+  assert.equal(result.report.status, 'failed');
+  const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.equal(failure.subcode, 'grouped-receipt');
+  assert.deepEqual(failure.failureDetailsByCode, {closeHost: {'graph-analysis-reap': 1}});
+}));
+
 test('a single-cause AggregateError preserves its fixed group subcode', () => {
   const wrapped = new AggregateError([Object.assign(new Error('graph-attributes-reap'), {code: 'graph-native-attributes'})]);
   assert.equal(groupFailureSubcode(wrapped), 'graph-attributes-reap');
