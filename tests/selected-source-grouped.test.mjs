@@ -314,7 +314,7 @@ test('actual per-group CLI sums to the same additive counts as one full run and 
   assert.equal(one.status, 0, one.stderr + one.stdout); assert.equal(one.stderr, '');
   const batch = JSON.parse(one.stdout);
   assert.equal(batch.kind, 'selected-source-batch'); assert.equal(batch.aggregation, 'sum-of-per-group-runs');
-  assert.equal(batch.schemaVersion, 3);
+  assert.equal(batch.schemaVersion, 4);
   assert.match(batch.provenance.source.commit, /^[0-9a-f]{40,64}$/u);
   assert.match(batch.provenance.source.trackedDiffSha256, /^[0-9a-f]{64}$/u);
   assert.deepEqual(batch.provenance.runtime, {node: process.version, platform: process.platform, arch: process.arch});

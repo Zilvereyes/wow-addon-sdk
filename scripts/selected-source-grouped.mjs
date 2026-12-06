@@ -19,7 +19,7 @@ import {observeGroupIntegrity, validIntegrity, sumIntegrity} from './selected-so
 import {countFailure, graphFailurePhase, groupFailureSubcode, isCorpusFailureCode, isCorpusFailurePhase} from './selected-source-failures.mjs';
 
 export const GROUPED_SCHEMA_VERSION = 3;
-export const BATCH_SCHEMA_VERSION = 3;
+export const BATCH_SCHEMA_VERSION = 4;
 const RECEIPT_LIMIT = 1024 * 1024;
 const FAILURE_CODES = new Set(['SGRAPH0001', 'SGRAPH0005', 'SGRAPH0007',
   'graph-native-attributes', 'graph-native-budget', 'graph-native-busy', 'graph-native-changed',
