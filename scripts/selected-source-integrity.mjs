@@ -5,6 +5,7 @@
  */
 import {createHash} from 'node:crypto';
 import {graphHostBudget, bindGraphHostBudget} from './selected-source-budget.mjs';
+import {nativeChangeMatchesSnapshot} from './selected-source-native.mjs';
 
 export const INTEGRITY_PHASES = ['listDirectory', 'readSource', 'verifySource', 'verifyDirectory'];
 const NATIVE_CODES = new Set(['ambiguous', 'attributes', 'blocked', 'budget', 'busy', 'changed', 'closed', 'containment', 'directory',
@@ -116,7 +117,7 @@ export function observeGroupIntegrity(host, _root, context = null) {
         try {
           result = await wrapped.readSource(key, proof.maximumBytes);
           if (typeof result?.fingerprint === 'string') later = result.fingerprint;
-        } catch (error) {changedEvidence = error?.code === 'graph-native-changed';}
+        } catch (error) {changedEvidence = nativeChangeMatchesSnapshot(error, 'source', key);}
         finally {if (result) host.releaseHandoff?.(result);}
         if (changedEvidence) changed++;
         else if (later === null) unavailable++;
@@ -128,7 +129,7 @@ export function observeGroupIntegrity(host, _root, context = null) {
         try {
           result = await wrapped.listDirectory(key);
           if (typeof result?.fingerprint === 'string') later = result.fingerprint;
-        } catch (error) {changedEvidence = error?.code === 'graph-native-changed';}
+        } catch (error) {changedEvidence = nativeChangeMatchesSnapshot(error, 'directory', key);}
         finally {if (result) host.releaseHandoff?.(result);}
         if (changedEvidence) directoriesChanged++;
         else if (later === null) directoriesUnavailable++;
@@ -164,14 +165,20 @@ export function sumIntegrity(summaries) {
   const total = emptyIntegrity();
   delete total.contentDigestBefore; delete total.contentDigestAfter;
   let groupsWithChange = 0;
+  const add = (left, right) => {
+    if (!integer(left) || !integer(right) || right > Number.MAX_SAFE_INTEGER - left) {
+      throw Object.assign(Error('Invalid integrity totals.'), {code: 'grouped-integrity'});
+    }
+    return left + right;
+  };
   for (const summary of summaries) {
     for (const key of ['filesObserved', 'hashUnavailable', 'changedDuringGroup', 'directoriesObserved',
-      'directoriesUnavailable', 'directoriesChangedDuringGroup']) total[key] += summary[key];
-    if (summary.changedDuringGroup > 0 || summary.directoriesChangedDuringGroup > 0) groupsWithChange++;
+      'directoriesUnavailable', 'directoriesChangedDuringGroup']) total[key] = add(total[key], summary[key]);
+    if (summary.changedDuringGroup > 0 || summary.directoriesChangedDuringGroup > 0) groupsWithChange = add(groupsWithChange, 1);
     for (const name of INTEGRITY_PHASES) {
       for (const [key, item] of Object.entries(summary.phases[name])) {
-        if (key === 'nativeCodes') for (const [code, count] of Object.entries(item)) total.phases[name].nativeCodes[code] = (total.phases[name].nativeCodes[code] ?? 0) + count;
-        else total.phases[name][key] += item;
+        if (key === 'nativeCodes') for (const [code, count] of Object.entries(item)) total.phases[name].nativeCodes[code] = add(total.phases[name].nativeCodes[code] ?? 0, count);
+        else total.phases[name][key] = add(total.phases[name][key], item);
       }
     }
   }

@@ -418,7 +418,7 @@ test('final source verification checks a joint post-read frame and reattests its
       assert.equal(opens,2);
       assert.equal(frames.length,1);
       assert.deepEqual(frames[0].slice(-3),[root,source,folder]);
-      if(fault?.endsWith('stat')||fault==='directory-stamp')assert.equal(failures.at(-1).check,fault);
+      if(fault?.endsWith('stat')||fault==='directory-stamp')assert.equal(failures.at(-1).check,fault,`fault=${fault}; failures=${JSON.stringify(failures)}`);
       if(fault==='reparse')assert.equal(failures.at(-1).code,'graph-native-link');
     }finally{await host.close();}
   }
