@@ -8,6 +8,7 @@ import {normalizeGraphPath} from './selected-source-profile.mjs';
 import {readBoundedFile} from './read-bounded-file.mjs';
 import {createWindowsPathInspector} from './selected-source-windows.mjs';
 import {requireGraphBudget} from './selected-source-budget.mjs';
+import {attributeSubcode} from './selected-source-failures.mjs';
 
 const failureCheck=Symbol('native failure check');
 const failureSnapshot=Symbol('native failure snapshot');
