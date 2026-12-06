@@ -558,9 +558,9 @@ test('replay timeout details survive a later fresh-initialization budget failure
     createHost: async () => {
       hostCalls++;
       if (hostCalls === 3) throw Object.assign(Error('budget spent'), {code: 'graph-native-budget'});
-      return {async close() {}};
+      return {nativeFailures: hostCalls === 2 ? replayDetails : {}, async close() {}};
     },
-    verifyInputs: async () => {throw Object.assign(Error('replay timed out'), {code: 'graph-native-budget', failureDetailsByCode: replayDetails});},
+    verifyInputs: async () => {throw Object.assign(Error('replay timed out'), {code: 'graph-native-budget'});},
   });
   const first = await run();
   assert.equal(first.report.status, 'passed');
@@ -569,6 +569,8 @@ test('replay timeout details survive a later fresh-initialization budget failure
   assert.deepEqual(second.report.failureDetailsByCode, replayDetails);
   const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
   assert.deepEqual(failure.failureDetailsByCode, replayDetails);
+  const batch = JSON.parse(fs.readFileSync(path.join(receipts, 'batch-receipt.json'), 'utf8'));
+  assert.deepEqual(batch.failureDetailsByCode, replayDetails);
 }));
 
 test('a single-cause AggregateError preserves its fixed group subcode', () => {
