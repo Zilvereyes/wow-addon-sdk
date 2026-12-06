@@ -1,107 +1,64 @@
-/** Fixed stock-PowerShell read-only attribute transport. Not configurable by profile/CLI data. */
-import {spawn} from 'node:child_process';
-import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-import fs from 'node:fs';
-import {createHash} from 'node:crypto';
-import {performance} from 'node:perf_hooks';
+/** Fixed labels used in corpus reports. Never serialize exception text. */
+const attributeCodes = new Set([
+  'graph-attributes-timeout', 'graph-attributes-protocol', 'graph-attributes-exit',
+  'graph-attributes-start', 'graph-attributes-write', 'graph-attributes-reap',
+  'graph-attributes-input', 'graph-attributes-output-limit', 'graph-attributes-closed',
+  'graph-attributes-busy', 'graph-attributes-runtime', 'graph-attributes-unavailable',
+]);
+const analysisCodes = new Set([
+  'graph-analysis-timeout', 'graph-analysis-protocol', 'graph-analysis-exit',
+  'graph-analysis-start', 'graph-analysis-write', 'graph-analysis-reap',
+  'graph-analysis-input', 'graph-analysis-output-limit', 'graph-analysis-closed',
+  'graph-analysis-busy', 'graph-analysis-resource', 'graph-analysis-backend', 'graph-analysis-invariant',
+]);
+const nativePhases = new Set(['listDirectory', 'readSource', 'verifyDirectory', 'verifySource']);
+const graphPhases = new Set(['traceGraph', 'composeResolution', 'buildAggregate', 'publishVerifiedInputs', 'checkAggregateBudget']);
+const corpusFailurePhases = new Set([...nativePhases, 'initializeHost', 'analyzeSource', 'closeHost']);
+const groupCodes = new Set(['SGRAPH0005', 'SGRAPH0007', 'ERR_ASSERTION', 'grouped-receipt',
+  'grouped-fingerprint', 'grouped-source-changed', 'grouped-integrity', 'graph-native-budget', 'unknown']);
 
-const helper=fileURLToPath(new URL('./Inspect-SelectedSourcePath.ps1',import.meta.url));
-const cap=1024*1024;
-const exact=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&
-  Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
-export function createWindowsPathInspector({spawnProcess=spawn,timeoutMs=30000,now=()=>performance.now(),
-  setTimer=setTimeout,clearTimer=clearTimeout}={}){
-  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>30000)throw Error('graph-attributes-input');
-  const executable=path.win32.join(process.env.SystemRoot??'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
-  if(!/^[A-Za-z]:\\/u.test(executable))throw Error('graph-attributes-runtime');
-  let active=null,closed=false,sequence=0,restarting=false;
-  const children=new Set();
-  function invalidate(state,code){
-    if(active===state)active=null;
-    const pending=state.pending;state.pending=null;
-    if(pending){clearTimer(pending.timer);pending.reject(Error(code));}
-    if(state.child.exitCode===null&&state.child.signalCode===null)state.child.kill('SIGKILL');
+export function attributeSubcode(error) {
+  return attributeCodes.has(error?.subcode) ? error.subcode :
+    attributeCodes.has(error?.message) ? error.message : 'graph-attributes-unavailable';
+}
+
+export function analysisSubcode(error) {
+  return analysisCodes.has(error?.message) ? error.message : 'unknown';
+}
+
+export function groupFailureSubcode(error) {
+  if (attributeCodes.has(error?.subcode)) return error.subcode;
+  const seen = new Set();
+  while (error && !seen.has(error)) {
+    seen.add(error);
+    if (error instanceof AggregateError && error.errors.length === 1) {error = error.errors[0]; continue;}
+    if (graphPhases.has(error.phase)) {error = error.cause; continue;}
+    break;
   }
-  function start(){
-    const registration=JSON.parse(fs.readFileSync(new URL('../docs/workbench/selected-source-path.registration.json',import.meta.url),'utf8'));
-    if(createHash('sha256').update(fs.readFileSync(helper)).digest('hex')!==registration.sha256)throw Error('graph-attributes-source');
-    const child=spawnProcess(executable,['-NoLogo','-NoProfile','-NonInteractive','-File',helper],
-      {stdio:['pipe','pipe','pipe'],shell:false,windowsHide:true});
-    const state={child,pending:null,buffer:Buffer.alloc(0),bytes:0,done:null};children.add(state);
-    state.done=new Promise(resolve=>child.once('close',()=>{children.delete(state);resolve();}));
-    const lostOutput=()=>invalidate(state,'graph-attributes-exit');
-    child.stdout.on('error',lostOutput);
-    child.stderr.on('error',lostOutput);
-    child.stderr.resume();
-    child.stdout.on('data',chunk=>{
-      if(active!==state)return;
-      if(state.pending&&now()>=state.pending.deadline){invalidate(state,'graph-attributes-timeout');return;}
-      state.bytes+=chunk.length;
-      if(state.bytes>cap){invalidate(state,'graph-attributes-output-limit');return;}
-      state.buffer=Buffer.concat([state.buffer,chunk]);
-      const end=state.buffer.indexOf(10);if(end<0)return;
-      if(!state.pending||end!==state.buffer.length-1){invalidate(state,'graph-attributes-protocol');return;}
-      let response;
-      try{response=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(state.buffer.subarray(0,end)));}
-      catch{invalidate(state,'graph-attributes-protocol');return;}
-      if(!exact(response,['id','rows'])||response.id!==state.pending.id||!Array.isArray(response.rows)||
-        response.rows.length!==state.pending.rows||!response.rows.every(row=>exact(row,['ok','reparsePoint'])&&
-          typeof row.ok==='boolean'&&typeof row.reparsePoint==='boolean')){
-        invalidate(state,'graph-attributes-protocol');return;
-      }
-      const pending=state.pending;state.pending=null;state.buffer=Buffer.alloc(0);state.bytes=0;
-      clearTimer(pending.timer);pending.resolve(response.rows);
-    });
-    child.on('error',()=>invalidate(state,'graph-attributes-start'));
-    child.stdin.on('error',()=>invalidate(state,'graph-attributes-write'));
-    child.on('exit',lostOutput);
-    return state;
-  }
-  return{
-    inspect:async function inspect(paths,remainingMilliseconds=30000){
-      if(closed)throw Error('graph-attributes-closed');
-      if(restarting||active?.pending)throw Error('graph-attributes-busy');
-      let owned=[];
-      try{
-        if(!Array.isArray(paths))throw Error();const length=paths.length;
-        if(!Number.isSafeInteger(length)||length<1||length>128)throw Error();
-        for(let i=0;i<length;i++){
-          if(!Object.hasOwn(paths,i))throw Error();const value=paths[i];
-          if(typeof value!=='string'||value.length>32767)throw Error();owned.push(value);
-        }
-      }catch{throw Error('graph-attributes-input');}
-      if(!Number.isFinite(remainingMilliseconds)||remainingMilliseconds<=0)throw Error('graph-attributes-timeout');
-      const deadline=now()+Math.min(timeoutMs,remainingMilliseconds);
-      const id=++sequence,payload=JSON.stringify({id,paths:owned})+'\n';
-      if(Buffer.byteLength(payload)>cap)throw Error('graph-attributes-input');
-      if(!active&&children.size){
-        restarting=true;let timer;
-        const reapDeadline=Math.min(deadline,now()+10000),reapCode=reapDeadline<deadline?'graph-attributes-reap':'graph-attributes-timeout';
-        try{await Promise.race([Promise.all([...children].map(state=>state.done)),new Promise((_,reject)=>{
-          timer=setTimer(()=>reject(Error(reapCode)),Math.max(0,reapDeadline-now()));
-        })]);if(now()>=reapDeadline)throw Error(reapCode);}finally{clearTimer(timer);restarting=false;}
-      }
-      if(closed)throw Error('graph-attributes-closed');
-      if(deadline-now()<=0)throw Error('graph-attributes-timeout');
-      try{active??=start();}catch{throw Error('graph-attributes-start');}
-      const state=active;
-      const remaining=deadline-now();
-      if(remaining<=0){invalidate(state,'graph-attributes-timeout');throw Error('graph-attributes-timeout');}
-      return new Promise((resolve,reject)=>{
-        const timer=setTimer(()=>invalidate(state,'graph-attributes-timeout'),remaining);
-        state.pending={id,rows:owned.length,timer,resolve,reject,deadline};
-        try{state.child.stdin.write(payload,issue=>{if(issue)invalidate(state,'graph-attributes-write');});}
-        catch{invalidate(state,'graph-attributes-write');}
-      });
-    },
-    async close(){
-      closed=true;const states=[...children];
-      for(const state of states)invalidate(state,'graph-attributes-closed');
-      let timer;const reapDeadline=now()+Math.min(timeoutMs,10000);
-      try{await Promise.race([Promise.all(states.map(state=>state.done)),new Promise((_,reject)=>{
-        timer=setTimer(()=>reject(Error('graph-attributes-reap')),Math.max(0,reapDeadline-now()));
-      })]);if(now()>=reapDeadline)throw Error('graph-attributes-reap');}finally{clearTimer(timer);}
-    },
-  };
+  if (error?.code === 'graph-native-attributes' || attributeCodes.has(error?.message)) return attributeSubcode(error);
+  const analysis = analysisSubcode(error);
+  if (analysis !== 'unknown') return analysis;
+  return groupCodes.has(error?.code) ? error.code : 'unknown';
+}
+
+export function graphFailurePhase(error, fallback) {
+  return graphPhases.has(error?.phase) ? error.phase : fallback;
+}
+
+export function isCorpusFailurePhase(phase) {
+  return corpusFailurePhases.has(phase);
+}
+
+export function isCorpusFailureCode(phase, subcode) {
+  if (!isCorpusFailurePhase(phase)) return false;
+  if (phase === 'initializeHost') return attributeCodes.has(subcode);
+  if (nativePhases.has(phase)) return attributeCodes.has(subcode);
+  if (phase === 'analyzeSource') return analysisCodes.has(subcode) || subcode === 'unknown';
+  if (phase === 'closeHost') return attributeCodes.has(subcode) || analysisCodes.has(subcode) || subcode === 'unknown';
+  return false;
+}
+
+export function countFailure(tally, phase, subcode) {
+  const counts = tally[phase] ??= {};
+  counts[subcode] = (counts[subcode] ?? 0) + 1;
 }
