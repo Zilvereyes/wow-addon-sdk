@@ -46,6 +46,21 @@ function sumFailureDetails(target, source) {
   }
 }
 
+function safeFailureDetails(source) {
+  if (!record(source)) return {};
+  const copy = {};
+  for (const [phase, codes] of Object.entries(source)) {
+    if (!isCorpusFailurePhase(phase) || !record(codes)) return {};
+    const bucket = {};
+    for (const [code, value] of Object.entries(codes)) {
+      if (!isCorpusFailureCode(phase, code) || !integer(value)) return {};
+      bucket[code] = value;
+    }
+    copy[phase] = bucket;
+  }
+  return copy;
+}
+
 export const groupFileName = index => `group-${String(index + 1).padStart(4, '0')}.json`;
 const failedFileName = index => `group-${String(index + 1).padStart(4, '0')}.failed.json`;
 
@@ -231,6 +246,7 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         code = FAILURE_CODES.has(error?.code) ? error.code : null;
         phase = graphFailurePhase(error, phase);
         subcode = groupFailureSubcode(error);
+        failureDetailsByCode = safeFailureDetails(error?.failureDetailsByCode);
       }
       if (observer && !integrityFinished) try {integrity = await observer.finish();} catch {integrity = null;}
       if (aggregate && !validIntegrity(integrity)) {
