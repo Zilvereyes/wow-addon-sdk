@@ -11,10 +11,11 @@ import {requireGraphBudget} from './selected-source-budget.mjs';
 
 const failureCheck=Symbol('native failure check');
 const failureSnapshot=Symbol('native failure snapshot');
-function fail(kind,check=null,snapshot=null){
+function fail(kind,check=null,detail=null){
   const error=Object.assign(Error('graph-native-'+kind),{code:'graph-native-'+kind});
   Object.defineProperty(error,failureCheck,{value:check});
-  if(snapshot)Object.defineProperty(error,failureSnapshot,{value:snapshot});
+  if(typeof detail==='string')error.subcode=detail;
+  else if(detail)Object.defineProperty(error,failureSnapshot,{value:detail});
   throw error;
 }
 /** Internal comparison only; snapshot keys never enter reports or serialized errors. */
@@ -43,7 +44,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     try{
       const native=error!=null&&Object.hasOwn(error,failureCheck);
       onFailure({operation,outcome,code:native?error.code:check===null?'graph-native-io':null,
-        check:native?error[failureCheck]:check});
+        check:native?error[failureCheck]:check,...(native&&error.code==='graph-native-attributes'?{subcode:attributeSubcode(error)}:{})});
     }catch{ /* Diagnostics cannot replace the native operation's outcome. */ }
   }
   function check(){if(closed)fail('closed');if(budget)shared(()=>budget.check());if(now()-started>=limits.operationMilliseconds)fail('budget');}
@@ -82,10 +83,10 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
   }
   async function inspectLinkFree(paths){
     let rows;
-    try{rows=await inspector.inspect(paths,remaining());}catch{check();fail('attributes');}
-    if(!Array.isArray(rows)||rows.length!==paths.length)fail('attributes');
+    try{rows=await inspector.inspect(paths,remaining());}catch(error){check();fail('attributes',null,attributeSubcode(error));}
+    if(!Array.isArray(rows)||rows.length!==paths.length)fail('attributes',null,'graph-attributes-protocol');
     for(const row of rows){
-      if(!row?.ok)fail('attributes');
+      if(!row?.ok)fail('attributes',null,'graph-attributes-unavailable');
       if(row.reparsePoint)fail('link');
     }
   }
