@@ -91,7 +91,7 @@ test('a failing group does not stop later groups and only that group repeats on 
   assert.ok(fs.existsSync(path.join(receipts, groupFileName(0)))); assert.ok(fs.existsSync(path.join(receipts, groupFileName(2))));
   assert.equal(fs.existsSync(path.join(receipts, groupFileName(1))), false);
   const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0002.failed.json'), 'utf8'));
-  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'index', 'kind', 'outcome', 'parentPeakRssKiB', 'schemaVersion']);
+  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'index', 'integrity', 'kind', 'outcome', 'parentPeakRssKiB', 'schemaVersion']);
   assert.equal(failure.code, 'SGRAPH0005');
   broken = false;
   const two = await run(second);
@@ -102,7 +102,6 @@ test('a failing group does not stop later groups and only that group repeats on 
   assert.equal(fs.existsSync(path.join(receipts, 'group-0002.failed.json')), false);
   assert.deepEqual(two.report.timing.perGroupMilliseconds.length, 3);
 }));
-
 
 test('a partial receipt write is cleaned so the same process can retry', () => temporary(async base => {
   const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
@@ -127,7 +126,6 @@ test('a partial receipt write is cleaned so the same process can retry', () => t
   assert.equal(retried.exitCode, 0);
   assert.equal(retried.report.groups.completed, 1);
 }));
-
 test('receipts and the batch receipt never contain addon identities, directories or error text', () => temporary(async base => {
   const {root, receipts} = emptyInstallation(base);
   const request = requestFor(['PrivateAlpha', 'PrivateBeta']);
@@ -271,7 +269,7 @@ test('actual per-group CLI sums to the same additive counts as one full run and 
   const expected = JSON.parse(whole.stdout);
   const args = [root, ...profileArgs(paths), '--receipt-directory', receipts, '--lua-input-profile', 'corpus-files', '--runtime-id', 'authored-release'];
   const one = execute(grouped, args);
-  assert.equal(one.status, 0, one.stderr); assert.equal(one.stderr, '');
+  assert.equal(one.status, 0, one.stderr + one.stdout); assert.equal(one.stderr, '');
   const batch = JSON.parse(one.stdout);
   assert.equal(batch.kind, 'selected-source-batch'); assert.equal(batch.aggregation, 'sum-of-per-group-runs');
   assert.deepEqual(batch.groups, {total: 3, completed: 3, threw: 0, resumed: 0, passed: 3, incomplete: 0, faulted: 0});
@@ -328,7 +326,7 @@ test('resume checks sibling dependencies, installation identity and discovery', 
     return JSON.parse(result.stdout);
   };
   const first = call();
-  assert.equal(first.aggregate.languages.lua.syntaxAcceptedFiles, 2);
+  assert.ok(first.aggregate, JSON.stringify(first)); assert.equal(first.aggregate.languages.lua.syntaxAcceptedFiles, 2);
   assert.equal(first.aggregate.discovery.found.lua, 1);
   assert.equal(first.aggregate.languages.lua.explicitlyReferencedOutsideDiscoveryFiles, 1);
   assert.equal(first.aggregate.languages.lua.notRequestedSourceFiles, 0);
@@ -375,7 +373,7 @@ test('oversized reusable input proof is omitted without aborting completed batch
   assert.equal(first.report.status, 'passed');
   const stored = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
   assert.equal(stored.inputs, null);
-  assert.equal(stored.payloadDigest, receiptDigest([null, stored.aggregate, stored.durationMilliseconds, stored.parentPeakRssKiB]));
+  assert.equal(stored.payloadDigest, receiptDigest([null, stored.aggregate, stored.integrity, stored.durationMilliseconds, stored.parentPeakRssKiB]));
   assert.ok(Buffer.byteLength(JSON.stringify(stored) + '\n') <= 1024 * 1024);
   const second = await runGroupedSelectedSources(options);
   assert.equal(second.report.groups.resumed, 0);
@@ -436,11 +434,12 @@ test('failed final source verification grants no reusable input receipt', () => 
       return host;
     }});
   assert.equal(changed.report.status, 'failed');
-  const stored = JSON.parse(fs.readFileSync(path.join(receipts, groupFileName(0)), 'utf8'));
-  assert.equal(stored.inputs, null);
+  assert.equal(fs.existsSync(path.join(receipts, groupFileName(0))), false);
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.equal(failed.outcome, 'failed');
   const rerun = await runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release'});
   assert.equal(rerun.report.groups.resumed, 0);
-  assert.equal(rerun.report.status, 'passed');
+  assert.equal(rerun.report.status, 'passed', JSON.stringify(rerun.report));
 }));
 
 test('fixed graph and grouped failure codes are kept and anything else becomes null', () => temporary(async base => {
