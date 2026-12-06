@@ -11,6 +11,8 @@
 - Record failures using stable codes. List unrelated directory churn as a hypothesis when the run does not establish its cause.
 - Export counts and fixed error categories. Keep user paths, addon names, source bytes and local profile files out of public evidence.
 
+<a id="review-sequence"></a>
+
 ## Review sequence — historical snapshot (2026-12-05)
 
 The PR heads and CI state in this sequence describe the December 5 review snapshot. They are not current branch heads; the subsequent integrations are recorded below.
@@ -36,7 +38,7 @@ The user's actual in-game probe output for that same Classic Era build independe
 This corroborates the fixture result on one user-reported build. It remains a single-client observation; it does not set a default policy or justify widening the SDK's public API. The client-specific consumer policy remains an explicit, reviewable decision.
 6. Evaluate editor dependencies separately. The VS Code extensions pin the SDK by commit, and this evidence process does not require changing that pin.
 
-After this December 5 snapshot, [PR #59](https://github.com/Zilvereyes/wow-addon-sdk/pull/59) merged into #53 as `5171f2370f4c1dae4c8df5c6f979cbfc8342fd38`, and #53 merged into `main` as `965309f83a5d7b0f294237622ff7efc103148656`. Separately, #52 merged into #51 as `a9bc6ae8ff17cf9c84a3915982541b381f757007`, #51 merged into #48 as `4d39d004a4d3292688b7c07e71be5a06aa18f69d`, and #48 merged into `main` as `cb8ff59fe21828db7571bb2ed7b3d3e09db87172`. These integrations do not change the failed corpus verdict below.
+After this December 5 snapshot, [PR #59](https://github.com/Zilvereyes/wow-addon-sdk/pull/59) merged into #53 as `5171f2370f4c1dae4c8df5c6f979cbfc8342fd38`; #53 merged into #52 as `965309f83a5d7b0f294237622ff7efc103148656`; #52 merged into #51 as `a9bc6ae8ff17cf9c84a3915982541b381f757007`; #51 merged into #48 as `4d39d004a4d3292688b7c07e71be5a06aa18f69d`; and #48 merged into `main` as `cb8ff59fe21828db7571bb2ed7b3d3e09db87172`. These integrations do not change the failed corpus verdict below.
 
 ### Classic Era grouped source run — 2026-12-05
 
