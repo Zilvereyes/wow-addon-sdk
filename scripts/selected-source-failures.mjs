@@ -12,7 +12,7 @@ const analysisCodes = new Set([
   'graph-analysis-busy', 'graph-analysis-resource', 'graph-analysis-backend', 'graph-analysis-invariant',
 ]);
 const nativePhases = new Set(['listDirectory', 'readSource', 'verifyDirectory', 'verifySource']);
-const graphPhases = new Set(['traceGraph', 'composeResolution', 'buildAggregate']);
+const graphPhases = new Set(['traceGraph', 'composeResolution', 'buildAggregate', 'publishVerifiedInputs', 'checkAggregateBudget']);
 const corpusFailurePhases = new Set([...nativePhases, 'analyzeSource', 'closeHost']);
 const groupCodes = new Set(['SGRAPH0005', 'SGRAPH0007', 'ERR_ASSERTION', 'grouped-receipt',
   'grouped-fingerprint', 'grouped-source-changed', 'grouped-integrity', 'graph-native-budget', 'unknown']);

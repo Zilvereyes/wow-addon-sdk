@@ -29,8 +29,22 @@ async function analyzeGraph(request, host, keepXmlSyntax, beforeClose) {
 
 export async function analyzeSelectedSourceAggregate(request, host, {onVerifiedInputs, onBeforeClose} = {}) {
   const {trace, aggregate} = await analyzeGraph(request, host, false, onBeforeClose);
-  if (aggregate.status !== 'failed' && aggregate.discovery.complete) onVerifiedInputs?.(trace);
-  trace.budget.check();
+  if (aggregate.status !== 'failed' && aggregate.discovery.complete) {
+    try {onVerifiedInputs?.(trace);}
+    catch (error) {
+      throw Object.assign(Error('Selected-source graph analysis failed.', {cause: error}), {
+        phase: 'publishVerifiedInputs', code: error?.code,
+        failureDetailsByCode: aggregate.failureDetailsByCode ?? {},
+      });
+    }
+  }
+  try {trace.budget.check();}
+  catch (error) {
+    throw Object.assign(Error('Selected-source graph analysis failed.', {cause: error}), {
+      phase: 'checkAggregateBudget', code: error?.code,
+      failureDetailsByCode: aggregate.failureDetailsByCode ?? {},
+    });
+  }
   return aggregate;
 }
 

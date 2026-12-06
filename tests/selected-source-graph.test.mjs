@@ -55,6 +55,36 @@ test('publication failure retains the validated trace failure histogram on the g
   assert.equal(fixture.closes, 1);
 });
 
+test('verified-input publication failure retains the completed aggregate failure details', async () => {
+  const fixture = memoryHost(simple()), failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {trace.failureDetailsByCode = failureDetailsByCode;},
+    onVerifiedInputs() {throw Object.assign(Error('private publication detail'), {code: 'publication-failed'});},
+  }), error => {
+    assert.equal(error.phase, 'publishVerifiedInputs');
+    assert.equal(error.code, 'publication-failed');
+    assert.deepEqual(error.failureDetailsByCode, failureDetailsByCode);
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
+test('final aggregate budget failure retains the completed aggregate failure details', async () => {
+  const fixture = memoryHost(simple()), failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {trace.failureDetailsByCode = failureDetailsByCode;},
+    onVerifiedInputs(trace) {
+      fixture.host.nowMilliseconds = () => 1e9;
+    },
+  }), error => {
+    assert.equal(error.phase, 'checkAggregateBudget');
+    assert.equal(error.code, 'SGRAPH0005');
+    assert.deepEqual(error.failureDetailsByCode, failureDetailsByCode);
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
 function authoredWithoutInline(files, changeReply) {
   return memoryHost(files, host => {
     host.nowMilliseconds = () => 0;

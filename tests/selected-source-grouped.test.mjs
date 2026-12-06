@@ -556,6 +556,24 @@ test('a later graph publication failure preserves only its validated trace failu
   assert.equal(JSON.stringify(failed).includes('private publication detail'), false);
 }));
 
+test('finalization failures retain validated trace details in the failed group and batch', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  const failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    prepare: () => ({}), createHost: async () => ({async close() {}}),
+    analyze: async () => {throw Object.assign(Error('Selected-source graph analysis failed.', {
+      cause: Object.assign(Error('private publication detail'), {code: 'SGRAPH0005'}),
+    }), {phase: 'publishVerifiedInputs', code: 'SGRAPH0005', failureDetailsByCode});},
+  });
+  assert.equal(result.report.status, 'failed');
+  assert.deepEqual(result.report.groupFailuresByCode, {publishVerifiedInputs: {SGRAPH0005: 1}});
+  assert.deepEqual(result.report.failureDetailsByCode, failureDetailsByCode);
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.equal(failed.phase, 'publishVerifiedInputs');
+  assert.deepEqual(failed.failureDetailsByCode, failureDetailsByCode);
+  assert.equal(JSON.stringify(failed).includes('private publication detail'), false);
+}));
+
 test('merge rejects a later aggregate that adds a fixed-shape key the first one lacks', () => {
   assert.throws(() => mergeAggregates([counts('passed'), {...counts('passed'), extra: 1}]), {code: 'grouped-receipt'});
   assert.throws(() => mergeAggregates([{...counts('passed'), extra: 1}, counts('passed')]), {code: 'grouped-receipt'});
