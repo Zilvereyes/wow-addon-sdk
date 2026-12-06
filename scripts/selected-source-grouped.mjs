@@ -243,7 +243,10 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
           let matching = false;
           phase = 'initializeHost';
           const replay = await createHost(root, context, {now, began: started});
-          try {matching = await verifyInputs(context, replay, saved.inputs);}
+          try {
+            matching = await verifyInputs(context, replay, saved.inputs);
+            replayFailureDetailsByCode = safeFailureDetails(replay.nativeFailures);
+          }
           catch (error) {
             replayFailureDetailsByCode = safeFailureDetails(error?.failureDetailsByCode ?? replay.nativeFailures);
             /* A verification miss requires fresh analysis under the original deadline. */

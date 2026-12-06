@@ -573,6 +573,30 @@ test('replay timeout details survive a later fresh-initialization budget failure
   assert.deepEqual(batch.failureDetailsByCode, replayDetails);
 }));
 
+test('replay helper failures survive a verification miss and later fresh-host budget failure', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['ReplayMiss']);
+  const replayDetails = {listDirectory: {'graph-attributes-timeout': 1}};
+  let hostCalls = 0;
+  const result = () => runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    ...seams(() => counts('passed')),
+    createHost: async () => {
+      hostCalls++;
+      if (hostCalls === 3) throw Object.assign(Error('budget spent'), {code: 'graph-native-budget'});
+      return {nativeFailures: hostCalls === 2 ? replayDetails : {}, async close() {}};
+    },
+    verifyInputs: async () => hostCalls === 2 ? false : true,
+  });
+  const first = await result();
+  assert.equal(first.report.status, 'passed');
+  const second = await result();
+  assert.equal(second.report.status, 'failed');
+  assert.deepEqual(second.report.failureDetailsByCode, replayDetails);
+  const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.deepEqual(failure.failureDetailsByCode, replayDetails);
+  const batch = JSON.parse(fs.readFileSync(path.join(receipts, 'batch-receipt.json'), 'utf8'));
+  assert.deepEqual(batch.failureDetailsByCode, replayDetails);
+}));
+
 test('a single-cause AggregateError preserves its fixed group subcode', () => {
   const wrapped = new AggregateError([Object.assign(new Error('graph-attributes-reap'), {code: 'graph-native-attributes'})]);
   assert.equal(groupFailureSubcode(wrapped), 'graph-attributes-reap');
