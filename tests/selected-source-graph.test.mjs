@@ -9,6 +9,82 @@ import {emptyGraphCalls} from '../scripts/selected-source-analysis.mjs';
 import {analyzeSelectedSourceAggregate, analyzeSelectedSources} from '../scripts/selected-source-graph.mjs';
 import {context, memoryHost, simple, slash} from './selected-source-engine-fixtures.mjs';
 
+test('aggregate keeps XML timeout, protocol and worker exit distinct under SGRAPH0007', async () => {
+  const files = simple();
+  const subcodes = ['graph-analysis-timeout', 'graph-analysis-protocol', 'graph-analysis-exit'];
+  const names = ['Time.xml', 'Protocol.xml', 'Exit.xml'];
+  files['Demo/Demo_Vanilla.toc'] = names.join('\n');
+  const faultByPath = new Map(names.map((name, index) => [`Demo/${name}`, subcodes[index]]));
+  for (const name of faultByPath.keys()) files[name] = '<Ui/>';
+  const fixture = memoryHost(files, host => {
+    const analyze = host.analyze;
+    host.analyze = async input => {
+      const subcode = faultByPath.get(slash(input.sourcePath));
+      if (subcode) throw Error(subcode);
+      return analyze(input);
+    };
+  });
+  const report = await analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host);
+  assert.deepEqual(report.issuesByCode, {SGRAPH0007: 3});
+  assert.deepEqual(report.failureDetailsByCode, {analyzeSource: Object.fromEntries(subcodes.map(code => [code, 1]))});
+  assert.equal(report.languages.xml.sourceRequestsFailed, 3);
+  assert.equal(report.languages.xml.syntaxVerdictFiles, 0);
+  assert.equal(report.languages.xml.sourceIntegrity.matching, 3);
+  assert.equal(JSON.stringify(report).includes('Protocol.xml'), false);
+});
+
+test('publication failure retains the validated trace failure histogram on the graph error', async () => {
+  const files = {...simple(), 'Demo/Timed.xml': '<Ui/>'};
+  files['Demo/Demo_Vanilla.toc'] = [files['Demo/Demo_Vanilla.toc'], 'Timed.xml'].join(String.fromCharCode(10));
+  const fixture = memoryHost(files, host => {
+    const analyze = host.analyze;
+    host.analyze = async input => {
+      if (slash(input.sourcePath) === 'Demo/Timed.xml') throw Error('graph-analysis-timeout');
+      return analyze(input);
+    };
+  });
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {
+      trace.issues.push({code: 'invalid-publication-issue'});
+    },
+  }), error => {
+    assert.equal(error.phase, 'buildAggregate');
+    assert.deepEqual(error.failureDetailsByCode, {analyzeSource: {'graph-analysis-timeout': 1}});
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
+test('verified-input publication failure retains the completed aggregate failure details', async () => {
+  const fixture = memoryHost(simple()), failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {trace.failureDetailsByCode = failureDetailsByCode;},
+    onVerifiedInputs() {throw Object.assign(Error('private publication detail'), {code: 'publication-failed'});},
+  }), error => {
+    assert.equal(error.phase, 'publishVerifiedInputs');
+    assert.equal(error.code, 'publication-failed');
+    assert.deepEqual(error.failureDetailsByCode, failureDetailsByCode);
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
+test('final aggregate budget failure retains the completed aggregate failure details', async () => {
+  const fixture = memoryHost(simple()), failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {trace.failureDetailsByCode = failureDetailsByCode;},
+    onVerifiedInputs(trace) {
+      fixture.host.nowMilliseconds = () => 1e9;
+    },
+  }), error => {
+    assert.equal(error.phase, 'checkAggregateBudget');
+    assert.equal(error.code, 'SGRAPH0005');
+    assert.deepEqual(error.failureDetailsByCode, failureDetailsByCode);
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
 function authoredWithoutInline(files, changeReply) {
   return memoryHost(files, host => {
     host.nowMilliseconds = () => 0;
