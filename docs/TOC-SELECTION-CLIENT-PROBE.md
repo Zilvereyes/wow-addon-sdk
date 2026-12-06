@@ -25,8 +25,31 @@ The 16 TOCs point to 16 distinct marker Lua files. A loaded marker prints one `S
 
 ## Separate manual runtime evidence
 
-No client run or installation has been performed by this work. Copying probe folders into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
+### User-reported Classic Era loader probe
 
-For an approved manual run, record the manifest digest, exact client product/version/build/Interface, game mode, enabled probe folders, emitted markers and any load errors. The unsuffixed control must load; an absent marker alone does not distinguish a precedence rule from a disabled/outdated/erroring AddOn. Multiple markers for one case or a failed control are unresolved evidence. Restart the client between any approved fixture changes so cached TOC discovery cannot be confused with a fresh load. Retain observation and inference separately.
+The user supplied output from a local Classic Era client run. The reported client identity was version `1.15.9`, build `70576`, build date `Oct 22 2026`, interface `11509`, project `2`. The probe reported:
+
+| Probe case | Reported result |
+| --- | --- |
+| TOC Lua entry | Loaded |
+| XML Script at AddOn-root-relative path | Not loaded |
+| XML Script at containing-XML-directory-relative path | Loaded |
+| Nested XML Script at AddOn-root-relative path | Not loaded |
+| Nested XML Script at containing-XML-directory-relative path | Loaded |
+| XML Include at AddOn-root-relative path | Not loaded |
+| XML Include at containing-XML-directory-relative path | Loaded |
+| XML Include/Script at AddOn-root-relative path | Not loaded |
+| XML Include/Script at containing-XML-directory-relative path | Loaded |
+| XML Lua Include at AddOn-root-relative path | Not loaded |
+| XML Lua Include at containing-XML-directory-relative path | Loaded |
+| TOC family variable | Loaded |
+| TOC game variable | Loaded |
+
+This is user-reported runtime evidence for those cases on that build. It supports the observed directory-relative XML-reference behavior and successful family/game-variable expansion in TOC entries. It does not establish a general suffix-precedence or fallback policy, nor explain why a particular negative marker failed. The complete loader-probe AddOn source, ready-manifest digest, enabled-case list and a raw unfiltered log were not attached to this result, so the observation is not independently reproducible from the public record alone. No private client paths, installed AddOn sources or unrelated chat output are retained here.
+
+The generated suffix/heading scenarios above remain a separate probe. Copying them into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
+
+For a reproducible suffix-policy run, record the manifest digest, exact client product/version/build/Interface, game mode, enabled probe folders, emitted markers and any load errors. The unsuffixed control must load; an absent marker alone does not distinguish a precedence rule from a disabled/outdated/erroring AddOn. Multiple markers for one case or a failed control are unresolved evidence. Restart the client between any approved fixture changes so cached TOC discovery cannot be confused with a fresh load. Retain observation and inference separately.
 
 The generator and its outputs are covered by Node integration checks: deterministic manifests/hashes, matching TOC/marker references, expected cases, output refusal and no AddOns writes. Native Lua syntax validation is not available in the current local toolchain; no Lua execution or game-loader conformance is claimed. The corpus parser deliberately retains two TOC0001 errors for the Headings case, making it useful for the remaining comment-policy investigation.
+
