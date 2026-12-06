@@ -119,6 +119,24 @@ test('a budget already expired before attribute inspection adds no inspection de
   assert.equal(inspections, initializedInspections);
 }));
 
+test('a nonpositive helper allowance does not create an attribute-timeout detail', () => fixture(async root => {
+  let now = 0, inspections = 0;
+  const config = requested({operationMilliseconds: 100});
+  const inspectorFactory = () => ({
+    async inspect(paths) {inspections++; return paths.map(() => ({ok: true, reparsePoint: false}));},
+    async close() {},
+  });
+  const host = await createSelectedSourceHost(root, config, {inspectorFactory, now: () => now});
+  const initializedInspections = inspections;
+  now = 100;
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(config), host), error => {
+    assert.equal(error.code, 'SGRAPH0005');
+    assert.deepEqual(error.failureDetailsByCode, {});
+    return true;
+  });
+  assert.equal(inspections, initializedInspections);
+}));
+
 test('composed host operation clock starts before traversal and cannot reset after bootstrap', () => fixture(async root => {
   let now = 0, opened = 0;
   const io = {...fs, openSync(...args) {opened++; return fs.openSync(...args);}};

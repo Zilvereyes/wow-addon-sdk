@@ -206,6 +206,7 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
       const digest = groupDigest(request, groups[index], runtimeId, identity);
       let aggregate = null, inputs = null, code = null, observer = null, integrity = null, integrityFinished = false;
       let failureDetailsByCode = {};
+      let replayFailureDetailsByCode = {};
       let phase = 'prepareGroup', subcode = 'unknown';
       try {
         const context = prepare(single);
@@ -218,7 +219,10 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
           phase = 'initializeHost';
           const replay = await createHost(root, context, {now, began: started});
           try {matching = await verifyInputs(context, replay, saved.inputs);}
-          catch { /* A verification miss requires fresh analysis under the original deadline. */ }
+          catch (error) {
+            replayFailureDetailsByCode = safeFailureDetails(error?.failureDetailsByCode);
+            /* A verification miss requires fresh analysis under the original deadline. */
+          }
           finally {phase = 'closeHost'; await replay.close();}
           if (matching && now() - started < (single.profile.limits?.operationMilliseconds ?? GRAPH_LIMITS.operationMilliseconds)) {
             resumed++; completed.push(saved.aggregate); integrities.push(saved.integrity);
@@ -251,6 +255,7 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         phase = graphFailurePhase(error, phase);
         subcode = groupFailureSubcode(error);
         failureDetailsByCode = safeFailureDetails(error?.failureDetailsByCode);
+        sumFailureDetails(failureDetailsByCode, replayFailureDetailsByCode);
       }
       if (observer && !integrityFinished) try {integrity = await observer.finish();} catch {integrity = null;}
       if (aggregate && !validIntegrity(integrity)) {

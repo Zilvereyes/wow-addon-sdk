@@ -84,6 +84,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
   }
   async function inspectAttributes(paths){
     const allowance=remaining();
+    if(!(allowance>0))check();
     let rows;
     try{rows=await inspector.inspect(paths,allowance);}
     catch(error){
