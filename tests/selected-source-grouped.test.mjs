@@ -674,6 +674,7 @@ test('observer setup records every allowlisted cause from an aggregate host-clos
   const observerError = Object.assign(Error('observer setup failed'), {code: 'grouped-receipt'});
   const cleanupError = new AggregateError([
     Error('graph-analysis-reap'), Object.assign(Error('graph-attributes-reap'), {code: 'graph-native-attributes'}),
+    Object.assign(Error('attributes unavailable'), {subcode: 'graph-attributes-unavailable'}),
   ], 'private cleanup detail');
   const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
     prepare: () => ({}), analyze: async () => {throw Error('Unexpected analysis');},
@@ -686,7 +687,9 @@ test('observer setup records every allowlisted cause from an aggregate host-clos
   assert.equal(result.report.status, 'failed');
   const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
   assert.equal(failure.subcode, 'grouped-receipt');
-  assert.deepEqual(failure.failureDetailsByCode, {closeHost: {'graph-analysis-reap': 1, 'graph-attributes-reap': 1}});
+  assert.deepEqual(failure.failureDetailsByCode, {closeHost: {
+    'graph-analysis-reap': 1, 'graph-attributes-reap': 1, 'graph-attributes-unavailable': 1,
+  }});
   assert.equal(JSON.stringify(failure).includes('private cleanup detail'), false);
 }));
 
