@@ -280,6 +280,24 @@ test('a root attribute batch rejects missing rows, reparse attributes, identity 
   }
 }));
 
+test('a transient entry attribute denial is unavailable and does not invalidate an unchanged directory',()=>fixture(async root=>{
+  let deny=true;
+  const events=[];
+  const inspectorFactory=()=>({async inspect(paths){
+    return paths.map(name=>{
+      if(deny&&name===path.join(root,'Demo','Core.lua')){deny=false;return {ok:false,reparsePoint:false};}
+      return {ok:true,reparsePoint:false};
+    });
+  },async close(){}});
+  const host=await createGraphFileHost(root,context(),{inspectorFactory,onFailure:event=>events.push(event)});
+  try{
+    await assert.rejects(host.listDirectory('Demo'),{code:'graph-native-attributes'});
+    assert.deepEqual(events.at(-1),{operation:'listDirectory',outcome:'rejected',code:'graph-native-attributes',check:null,subcode:'graph-attributes-unavailable'});
+    const snapshot=await host.listDirectory('Demo');
+    assert.equal(await host.verifyDirectory('Demo',snapshot.fingerprint),true);
+  }finally{await host.close();}
+}));
+
 test('root chains outside an existing helper frame stay on the serial path',async()=>{
   const anchor=path.parse(path.resolve(os.tmpdir())).root;
   const directory={dev:1n,ino:1n,isDirectory:()=>true,isFile:()=>false,isSymbolicLink:()=>false};
