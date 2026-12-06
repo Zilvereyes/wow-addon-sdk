@@ -287,13 +287,16 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
       }
       if (observer && !integrityFinished) try {integrity = await observer.finish();} catch {integrity = null;}
       if (aggregate && !validIntegrity(integrity)) {
-        failureDetailsByCode = aggregate.failureDetailsByCode ?? {};
+        failureDetailsByCode = safeFailureDetails(aggregate.failureDetailsByCode);
+        sumFailureDetails(failureDetailsByCode, replayFailureDetailsByCode);
         aggregate = null; code = subcode = 'grouped-integrity'; phase = 'integrity';
       } else if (aggregate && (integrity.hashUnavailable > 0 || integrity.directoriesUnavailable > 0)) {
-        failureDetailsByCode = aggregate.failureDetailsByCode ?? {};
+        failureDetailsByCode = safeFailureDetails(aggregate.failureDetailsByCode);
+        sumFailureDetails(failureDetailsByCode, replayFailureDetailsByCode);
         aggregate = null; code = subcode = 'grouped-source-unavailable'; phase = 'integrity';
       } else if (aggregate && (integrity.changedDuringGroup > 0 || integrity.directoriesChangedDuringGroup > 0)) {
-        failureDetailsByCode = aggregate.failureDetailsByCode ?? {};
+        failureDetailsByCode = safeFailureDetails(aggregate.failureDetailsByCode);
+        sumFailureDetails(failureDetailsByCode, replayFailureDetailsByCode);
         aggregate = null; code = subcode = 'grouped-source-changed'; phase = 'integrity';
       }
       const durationMilliseconds = Math.max(0, Math.round(now() - started));

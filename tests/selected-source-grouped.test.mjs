@@ -597,6 +597,43 @@ test('replay helper failures survive a verification miss and later fresh-host bu
   assert.deepEqual(batch.failureDetailsByCode, replayDetails);
 }));
 
+test('replay helper failures survive fresh-analysis integrity rejection', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['ReplayIntegrity']);
+  const replayDetails = {listDirectory: {'graph-attributes-timeout': 1}};
+  const analysisDetails = {readSource: {'graph-attributes-protocol': 1}};
+  let hostCalls = 0;
+  const result = () => runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    prepare: () => ({}),
+    createHost: async () => {
+      hostCalls++;
+      if (hostCalls === 2) return {nativeFailures: replayDetails, async close() {}};
+      let reads = 0;
+      return {nativeFailures: {}, async readSource() {
+        if (hostCalls === 3 && ++reads > 1) throw Object.assign(Error('private read failure'), {code: 'graph-attributes-protocol'});
+        return {fingerprint: 'before', bytes: Buffer.from('x')};
+      }, async close() {}};
+    },
+    verifyInputs: async () => hostCalls === 2 ? false : true,
+    analyze: async (_single, host, {onVerifiedInputs}) => {
+      await host.readSource('AlphaDir/Core.lua', 64);
+      onVerifiedInputs({directories: new Map([['', {valid: true, fingerprint: 'authored'}]]),
+        files: new Map(), budget: {retain() {}, check() {}}});
+      return {...counts('passed'), failureDetailsByCode: analysisDetails};
+    },
+  });
+  assert.equal((await result()).report.status, 'passed');
+  const second = await result();
+  assert.equal(second.report.status, 'failed');
+  assert.deepEqual(second.report.failureDetailsByCode, {
+    ...analysisDetails, listDirectory: {'graph-attributes-timeout': 1},
+  });
+  const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.deepEqual(failure.failureDetailsByCode, second.report.failureDetailsByCode);
+  const batch = JSON.parse(fs.readFileSync(path.join(receipts, 'batch-receipt.json'), 'utf8'));
+  assert.deepEqual(batch.failureDetailsByCode, second.report.failureDetailsByCode);
+  assert.equal(failure.code, 'grouped-source-unavailable');
+}));
+
 test('a single-cause AggregateError preserves its fixed group subcode', () => {
   const wrapped = new AggregateError([Object.assign(new Error('graph-attributes-reap'), {code: 'graph-native-attributes'})]);
   assert.equal(groupFailureSubcode(wrapped), 'graph-attributes-reap');
