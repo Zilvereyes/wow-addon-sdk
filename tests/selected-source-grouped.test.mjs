@@ -280,6 +280,20 @@ test('source provenance captures raw tracked bytes despite lossy textconv config
   assert.deepEqual(Object.keys(second).sort(), ['commit', 'trackedDiffSha256']);
 }));
 
+test('source provenance pins the tracked diff to the observed commit if HEAD moves', () => {
+  const observedCommit = 'a'.repeat(40), nextCommit = 'b'.repeat(40);
+  let head = observedCommit;
+  const identity = createSourceIdentity('repository', (_file, args) => {
+    if (args[0] === 'rev-parse') return head + '\n';
+    assert.deepEqual(args, ['diff', '--binary', '--no-ext-diff', '--no-textconv', '--no-color', observedCommit, '--']);
+    head = nextCommit;
+    return Buffer.from('tracked snapshot');
+  });
+  assert.equal(identity.commit, observedCommit);
+  assert.equal(identity.trackedDiffSha256, createHash('sha256').update('tracked snapshot').digest('hex'));
+  assert.equal(head, nextCommit);
+});
+
 test('source provenance pipes Git output and replaces failures without stderr details', () => {
   const observations = [];
   const failure = Object.assign(new Error('private checkout path'), {stderr: Buffer.from('fatal: C:\\\\Users\\\\private')});
