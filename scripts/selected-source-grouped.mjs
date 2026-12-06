@@ -74,9 +74,13 @@ function writeAtomic(directory, name, value) {
   const target = path.join(directory, name), temporary = path.join(directory, `${name}.${process.pid}.tmp`);
   const text = JSON.stringify(value) + '\n';
   if (Buffer.byteLength(text) > RECEIPT_LIMIT) throw invalidReceipt();
-  fs.writeFileSync(temporary, text, {flag: 'wx'});
-  try {fs.renameSync(temporary, target);}
-  catch (error) {fs.rmSync(temporary, {force: true}); throw error;}
+  try {
+    fs.writeFileSync(temporary, text, {flag: 'wx'});
+    fs.renameSync(temporary, target);
+  } catch (error) {
+    try {fs.rmSync(temporary, {force: true});} catch { /* Preserve the original write/rename failure. */ }
+    throw error;
+  }
 }
 
 /** Sums the producer's fields and preserves empty histograms in the batch report. */
