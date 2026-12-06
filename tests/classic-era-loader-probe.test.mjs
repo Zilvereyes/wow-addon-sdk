@@ -66,6 +66,11 @@ test('Classic Era loader probe fixtures parse with the SDK and retain distinct p
   assert.equal(markerNames.length, 13);
   assert.equal(new Set(markerNames).size, markerNames.length, 'every reported marker is unique');
 
+  const readme = fs.readFileSync(path.join(root, 'examples', 'classic-era-loader-probe', 'README.md'), 'utf8');
+  for (const marker of markerNames) {
+    assert.ok(readme.includes(`\`${marker}\``), `README documents the exact printed marker ${marker}`);
+  }
+
   for (const [first, second] of [
     ['Direct/ProbePath.lua', 'ProbePath.lua'],
     ['Sub/NestedPathProbe.lua', 'NestedPathProbe.lua'],

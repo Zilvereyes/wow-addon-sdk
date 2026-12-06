@@ -25,11 +25,12 @@ The probe uses interface `11509`, matching the Classic Era TOC shown in the user
 
 | Observation | Evidence it provides |
 | --- | --- |
-| `xml-script:*:root-relative` | Client resolved a nested XML Script target from the AddOn root. |
-| `xml-script:*:xml-directory-relative` | Client resolved that target from the nested XML directory. |
-| `xml-include:*:root-relative` / `xml-include:*:xml-directory-relative` | The inline marker identifies which candidate XML was selected by Include, independently of any `<Script>` path resolution inside it. |
-| `xml-include-script:*` | Identifies which Lua candidate executed from a `<Script>` inside the selected included XML. It identifies a path policy only when the two candidate paths differ. |
-| `xml-lua-include:*` | The marker identifies whether a Lua target was executed through Include and which candidate path won. No marker plus a parse/load error is evidence against that form. |
+| `toc:lua` | The probe's TOC-loaded entry Lua file executed. |
+| `xml-script:direct-root-relative` / `xml-script:nested-root-relative` | The client resolved the direct or nested XML Script target from the AddOn root. |
+| `xml-script:direct-xml-directory-relative` / `xml-script:nested-xml-directory-relative` | The client resolved the direct or nested XML Script target from its containing XML directory. |
+| `xml-include:root-relative` / `xml-include:xml-directory-relative` | The inline marker identifies which candidate XML was selected by Include, independently of any `<Script>` path resolution inside it. |
+| `xml-include-script:root-relative` / `xml-include-script:xml-directory-relative` | Identifies which Lua candidate executed from a `<Script>` inside the selected included XML. It identifies a path policy only when the two candidate paths differ. |
+| `xml-lua-include:root-relative` / `xml-lua-include:xml-directory-relative` | The marker identifies whether a Lua target was executed through Include and which candidate path won. No marker plus a parse/load error is evidence against that form. |
 | `toc:family-variable` / `toc:game-variable` | The client expanded the corresponding token to the candidate directory present in this probe. |
 
 An absent marker alone is inconclusive if the AddOn was disabled, the client had not rescanned it, or an earlier XML load error interrupted execution. Keep those conditions separate from a positive loader result. Candidate files with the same logical name intentionally contain different markers, so the printed result records which path was selected. When Include selects the root-level `NestedIncludeProbe.xml`, that XML's directory is the AddOn root: root-relative and XML-directory-relative Script policies resolve to the same path and cannot be distinguished by that scenario. The inline marker still records the Include winner independently.
