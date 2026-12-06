@@ -127,10 +127,27 @@ test('native changed evidence is counted separately from unavailable observation
     native.releaseHandoff(source);
     const listing = await observer.host.listDirectory('PrivateAddon'); native.releaseHandoff(listing);
     fs.writeFileSync(path.join(root, 'PrivateAddon', 'PrivateCore.lua'), 'PrivateGlobal=2');
-    fs.writeFileSync(path.join(root, 'PrivateAddon', 'PrivateNew.lua'), 'New=1');
     const summary = await observer.finish();
     assert.equal(summary.hashUnavailable, 0); assert.equal(summary.changedDuringGroup, 1);
-    assert.equal(summary.directoriesUnavailable, 0); assert.equal(summary.directoriesChangedDuringGroup, 1);
+    assert.equal(summary.directoriesUnavailable, 0); assert.equal(summary.directoriesChangedDuringGroup, 0);
+  } finally {await native.close();}
+}));
+
+test('ancestor-only directory mutation leaves descendant source and directory observations unavailable', () => temporary(async base => {
+  const root = fixture(base), native = await createGraphFileHost(root, graphContext(), {inspectorFactory: null, transientHandoffs: true});
+  try {
+    const observer = observeGroupIntegrity(native, root);
+    const sourcePath = path.join('PrivateAddon', 'PrivateCore.lua');
+    const rootDirectory = await observer.host.listDirectory(''); native.releaseHandoff(rootDirectory);
+    const source = await observer.host.readSource(sourcePath, 4 * 1024 * 1024); native.releaseHandoff(source);
+    const directory = await observer.host.listDirectory('PrivateAddon'); native.releaseHandoff(directory);
+    fs.mkdirSync(path.join(root, 'UnrelatedAddon'));
+    const summary = await observer.finish();
+    assert.equal(summary.hashUnavailable, 1); assert.equal(summary.changedDuringGroup, 0);
+    assert.equal(summary.directoriesObserved, 2);
+    assert.equal(summary.directoriesUnavailable, 1);
+    assert.equal(summary.directoriesChangedDuringGroup, 1); // The observed root listing itself changed.
+    assert.ok(validIntegrity(summary));
   } finally {await native.close();}
 }));
 
@@ -244,6 +261,18 @@ test('summary validation rejects extra keys, bad digests and non-count values; s
   const total = sumIntegrity([a, b]);
   assert.equal(total.filesObserved, 5); assert.equal(total.groupsWithChange, 1); assert.equal(total.phases.readSource.nativeCodes['graph-native-io'], 4);
   assert.equal('contentDigestBefore' in total, false);
+  const overflow = (field, phaseField) => {
+    const first = emptyIntegrity(), second = emptyIntegrity();
+    if (phaseField === 'calls') first.phases.readSource.calls = Number.MAX_SAFE_INTEGER;
+    else if (phaseField === 'nativeCodes') first.phases.readSource.nativeCodes['graph-native-io'] = Number.MAX_SAFE_INTEGER;
+    else first[field] = Number.MAX_SAFE_INTEGER;
+    if (phaseField === 'calls') second.phases.readSource.calls = 1;
+    else if (phaseField === 'nativeCodes') second.phases.readSource.nativeCodes['graph-native-io'] = 1;
+    else second[field] = 1;
+    assert.throws(() => sumIntegrity([first, second]), {code: 'grouped-integrity'});
+  };
+  overflow('filesObserved'); overflow('directoriesUnavailable');
+  overflow(null, 'calls'); overflow(null, 'nativeCodes');
 });
 
 test('the runner stores the summary in each group receipt, sums it into the batch and repeats receipts without one', () => temporary(async base => {

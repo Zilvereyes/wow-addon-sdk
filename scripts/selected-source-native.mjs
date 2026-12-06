@@ -10,10 +10,17 @@ import {createWindowsPathInspector} from './selected-source-windows.mjs';
 import {requireGraphBudget} from './selected-source-budget.mjs';
 
 const failureCheck=Symbol('native failure check');
-function fail(kind,check=null){
+const failureSnapshot=Symbol('native failure snapshot');
+function fail(kind,check=null,snapshot=null){
   const error=Object.assign(Error('graph-native-'+kind),{code:'graph-native-'+kind});
   Object.defineProperty(error,failureCheck,{value:check});
+  if(snapshot)Object.defineProperty(error,failureSnapshot,{value:snapshot});
   throw error;
+}
+/** Internal comparison only; snapshot keys never enter reports or serialized errors. */
+export function nativeChangeMatchesSnapshot(error,kind,key){
+  const snapshot=error?.[failureSnapshot];
+  return error?.code==='graph-native-changed'&&snapshot?.kind===kind&&snapshot.key===key;
 }
 const fold=value=>value.replace(/[A-Z]/gu,c=>c.toLowerCase());
 const identity=s=>[s.dev,s.ino,s.isDirectory(),s.isFile()].map(String).join(':');
@@ -102,29 +109,29 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     if(batch||fitsAttributeBatch(paths)){
       for(const row of ancestors){
         stat=statLinkFree(row.absolute);
-        if(identity(stat)!==row.identity)fail('changed','root-ancestry-identity');
+        if(identity(stat)!==row.identity)fail('changed','root-ancestry-identity',row.absolute===root?{kind:'directory',key:''}:{kind:'ancestor'});
       }
       await inspectLinkFree(paths);
       // Keep the pre-inspection root stamp for adjacent cache validation.
-      for(const row of ancestors)if(identity(statLinkFree(row.absolute))!==row.identity)fail('changed','root-ancestry-identity');
+      for(const row of ancestors)if(identity(statLinkFree(row.absolute))!==row.identity)fail('changed','root-ancestry-identity',row.absolute===root?{kind:'directory',key:''}:{kind:'ancestor'});
     }else{
       for(const row of ancestors){
         stat=await statChecked(row.absolute);
-        if(identity(stat)!==row.identity)fail('changed','root-ancestry-identity');
+        if(identity(stat)!==row.identity)fail('changed','root-ancestry-identity',row.absolute===root?{kind:'directory',key:''}:{kind:'ancestor'});
       }
     }
-    if(io.realpathSync(root)!==canonicalRoot)fail('changed','canonical-root');
+    if(io.realpathSync(root)!==canonicalRoot)fail('changed','canonical-root',{kind:'ancestor'});
     return stat;
   }
   async function verifyCached(key,recent){
-    if(invalidDirectories.has(key))fail('changed',key===''?'root-directory-invalidated':'directory-invalidated');
+    if(invalidDirectories.has(key))fail('changed',key===''?'root-directory-invalidated':'directory-invalidated',{kind:'directory',key});
     const snapshot=directories.get(key);if(!snapshot)return;
     // Reuse only the adjacent attribute observation for this exact directory.
     // Always take a new lstat and inspect again when its stamp differs.
     const absolute=path.join(root,key),stat=await statChecked(absolute,recent);inside(absolute);
     if(stamp(stat)!==snapshot.stamp){
       invalidDirectories.add(key);
-      fail('changed',key===''?'root-directory-stamp':'directory-stamp');
+      fail('changed',key===''?'root-directory-stamp':'directory-stamp',{kind:'directory',key});
     }
   }
   async function scan(key,recent){
@@ -148,11 +155,11 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
       try{rows=await inspector.inspect(batch.map(row=>path.join(absolute,row.name)),remaining());}
       catch{check();fail('attributes');}
       for(let j=0;j<rows.length;j++){
-        if(!rows[j].ok)fail('changed','directory-entry-attributes');
+        if(!rows[j].ok)fail('changed','directory-entry-attributes',{kind:'directory',key});
         if(rows[j].reparsePoint){batch[j].reparsePoint=true;batch[j].kind='link';}
       }
     }
-    const after=await statChecked(absolute);inside(absolute);if(stamp(before)!==stamp(after))fail('changed','directory-scan-stamp');
+    const after=await statChecked(absolute);inside(absolute);if(stamp(before)!==stamp(after))fail('changed','directory-scan-stamp',{kind:'directory',key});
     entries.sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0);
     const snapshot={stamp:stamp(after),entries,fingerprint:hash(JSON.stringify([stamp(after),entries]))};
     retain(0,snapshot.stamp.length+snapshot.fingerprint.length);
@@ -187,24 +194,27 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
       actual.push(match.name);const absolute=path.join(root,...actual);
       // The adjacent listing can reuse this path's inspection after a fresh stamp check.
       recent=await statChecked(absolute);inside(absolute);
-      if((last&&!directory)?!recent.isFile():!recent.isDirectory())fail('changed','component-type');
+      if((last&&!directory)?!recent.isFile():!recent.isDirectory()){
+        const key=actual.join(path.sep);
+        fail('changed','component-type',last&&!directory?{kind:'source',key}:{kind:'directory',key});
+      }
     }
     return{status:'ready',sourcePath:actual.join(path.sep),visited,recent};
   }
-  async function verifyReadAfter(absolute,before,visited){
+  async function verifyReadAfter(sourcePath,absolute,before,visited){
     const nested=inspector?visited.filter(key=>key!=='').map(key=>path.join(root,key)):[];
     const paths=inspector?[...ancestors.map(row=>row.absolute),absolute,...nested]:[];
     if(fitsAttributeBatch(paths)){
       const after=statLinkFree(absolute);
-      if(stamp(before)!==stamp(after))fail('changed','source-stat');
+      if(stamp(before)!==stamp(after))fail('changed','source-stat',{kind:'source',key:sourcePath});
       const directoryStats=new Map(nested.map(name=>[name,statLinkFree(name)]));
       const recentRoot=await rootCheck(paths);
-      if(stamp(after)!==stamp(statLinkFree(absolute)))fail('changed','source-stat');
+      if(stamp(after)!==stamp(statLinkFree(absolute)))fail('changed','source-stat',{kind:'source',key:sourcePath});
       inside(absolute);
       for(const key of visited)await verifyCached(key,key===''?recentRoot:directoryStats.get(path.join(root,key)));
       return;
     }
-    if(stamp(before)!==stamp(await statChecked(absolute)))fail('changed','source-stat');
+    if(stamp(before)!==stamp(await statChecked(absolute)))fail('changed','source-stat',{kind:'source',key:sourcePath});
     inside(absolute);
     const recentRoot=await rootCheck();
     for(const key of visited)await verifyCached(key,key===''?recentRoot:undefined);
@@ -214,7 +224,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     const cap=extension==='.toc'?8*1024*1024:extension==='.xml'?4*1024*1024:
       extension==='.lua'?(request.luaInputProfile==='corpus-files'?128:4)*1024*1024:0;
     if(!Number.isSafeInteger(maximumBytes)||maximumBytes<1||maximumBytes>cap)fail('input');
-    if(invalidSources.has(sourcePath))fail('changed','source-invalidated');
+    if(invalidSources.has(sourcePath))fail('changed','source-invalidated',{kind:'source',key:sourcePath});
     const resolved=await resolve(sourcePath);
     if(resolved.status!=='ready'||resolved.sourcePath!==sourcePath)fail(resolved.status==='ready'?'identity':resolved.status);
     const absolute=path.join(root,sourcePath),before=await statChecked(absolute);inside(absolute);
@@ -230,9 +240,9 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     let bytes;
     try{
       bytes=readBoundedFile(absolute,bound,{io:observed});
-      await verifyReadAfter(absolute,before,resolved.visited);
+      await verifyReadAfter(sourcePath,absolute,before,resolved.visited);
       const fingerprint=hash(stamp(before)+':'+hash(bytes));
-      if(sources.has(sourcePath)&&sources.get(sourcePath)!==fingerprint){invalidSources.add(sourcePath);fail('changed','source-fingerprint');}
+      if(sources.has(sourcePath)&&sources.get(sourcePath)!==fingerprint){invalidSources.add(sourcePath);fail('changed','source-fingerprint',{kind:'source',key:sourcePath});}
       if(!sources.has(sourcePath)){retain(1,sourcePath.length+fingerprint.length);sources.set(sourcePath,fingerprint);}
       const result=issue(()=>({bytes,fingerprint}),2,fingerprint.length,track);
       // Refund only verified returned I/O counts. A failed/unknown read retains its full reservation.
@@ -241,7 +251,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
       return result;
     }catch(error){
       if(error?.code?.startsWith('graph-native-'))throw error;
-      if(error?.code==='bounded-read-changed')fail('changed','bounded-read-snapshot');
+      if(error?.code==='bounded-read-changed')fail('changed','bounded-read-snapshot',{kind:'source',key:sourcePath});
       fail('read');
     }
   }
@@ -291,7 +301,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
         }
         return valid;
       }catch(error){
-        if(error?.code==='graph-native-changed')invalidDirectories.add(sourceDirectory);
+        if(nativeChangeMatchesSnapshot(error,'directory',sourceDirectory))invalidDirectories.add(sourceDirectory);
         if(error?.code==='graph-native-budget')throw error;
         report('verifyDirectory','mismatch',error);
         return false;
@@ -312,7 +322,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
         }
         return valid;
       }catch(error){
-        if(error?.code==='graph-native-changed')invalidSources.add(sourcePath);
+        if(nativeChangeMatchesSnapshot(error,'source',sourcePath))invalidSources.add(sourcePath);
         if(error?.code==='graph-native-budget')throw error;
         report('verifySource','mismatch',error);
         return false;
