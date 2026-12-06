@@ -184,4 +184,3 @@ export function sumIntegrity(summaries) {
   }
   return {...total, groupsWithChange};
 }
-

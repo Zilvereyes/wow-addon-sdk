@@ -319,4 +319,3 @@ test('failed groups retain integrity evidence in their receipt and batch totals'
   const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
   assert.equal(failed.integrity.changedDuringGroup, 1);
 }));
-
