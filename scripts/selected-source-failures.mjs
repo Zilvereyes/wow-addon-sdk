@@ -12,7 +12,8 @@ const analysisCodes = new Set([
   'graph-analysis-busy', 'graph-analysis-resource', 'graph-analysis-backend', 'graph-analysis-invariant',
 ]);
 const nativePhases = new Set(['listDirectory', 'readSource', 'verifyDirectory', 'verifySource']);
-const graphPhases = new Set(['traceGraph', 'composeResolution', 'buildAggregate']);
+const graphPhases = new Set(['traceGraph', 'composeResolution', 'buildAggregate', 'publishVerifiedInputs', 'checkAggregateBudget']);
+const corpusFailurePhases = new Set([...nativePhases, 'initializeHost', 'analyzeSource', 'closeHost']);
 const groupCodes = new Set(['SGRAPH0005', 'SGRAPH0007', 'ERR_ASSERTION', 'grouped-receipt',
   'grouped-fingerprint', 'grouped-source-changed', 'grouped-integrity', 'graph-native-budget', 'unknown']);
 
@@ -26,7 +27,14 @@ export function analysisSubcode(error) {
 }
 
 export function groupFailureSubcode(error) {
-  if (graphPhases.has(error?.phase)) error = error.cause;
+  if (attributeCodes.has(error?.subcode)) return error.subcode;
+  const seen = new Set();
+  while (error && !seen.has(error)) {
+    seen.add(error);
+    if (error instanceof AggregateError && error.errors.length === 1) {error = error.errors[0]; continue;}
+    if (graphPhases.has(error.phase)) {error = error.cause; continue;}
+    break;
+  }
   if (error?.code === 'graph-native-attributes' || attributeCodes.has(error?.message)) return attributeSubcode(error);
   const analysis = analysisSubcode(error);
   if (analysis !== 'unknown') return analysis;
@@ -37,7 +45,13 @@ export function graphFailurePhase(error, fallback) {
   return graphPhases.has(error?.phase) ? error.phase : fallback;
 }
 
+export function isCorpusFailurePhase(phase) {
+  return corpusFailurePhases.has(phase);
+}
+
 export function isCorpusFailureCode(phase, subcode) {
+  if (!isCorpusFailurePhase(phase)) return false;
+  if (phase === 'initializeHost') return attributeCodes.has(subcode);
   if (nativePhases.has(phase)) return attributeCodes.has(subcode);
   if (phase === 'analyzeSource') return analysisCodes.has(subcode) || subcode === 'unknown';
   if (phase === 'closeHost') return attributeCodes.has(subcode) || analysisCodes.has(subcode) || subcode === 'unknown';

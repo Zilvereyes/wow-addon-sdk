@@ -33,6 +33,58 @@ test('aggregate keeps XML timeout, protocol and worker exit distinct under SGRAP
   assert.equal(JSON.stringify(report).includes('Protocol.xml'), false);
 });
 
+test('publication failure retains the validated trace failure histogram on the graph error', async () => {
+  const files = {...simple(), 'Demo/Timed.xml': '<Ui/>'};
+  files['Demo/Demo_Vanilla.toc'] = [files['Demo/Demo_Vanilla.toc'], 'Timed.xml'].join(String.fromCharCode(10));
+  const fixture = memoryHost(files, host => {
+    const analyze = host.analyze;
+    host.analyze = async input => {
+      if (slash(input.sourcePath) === 'Demo/Timed.xml') throw Error('graph-analysis-timeout');
+      return analyze(input);
+    };
+  });
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {
+      trace.issues.push({code: 'invalid-publication-issue'});
+    },
+  }), error => {
+    assert.equal(error.phase, 'buildAggregate');
+    assert.deepEqual(error.failureDetailsByCode, {analyzeSource: {'graph-analysis-timeout': 1}});
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
+test('verified-input publication failure retains the completed aggregate failure details', async () => {
+  const fixture = memoryHost(simple()), failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {trace.failureDetailsByCode = failureDetailsByCode;},
+    onVerifiedInputs() {throw Object.assign(Error('private publication detail'), {code: 'publication-failed'});},
+  }), error => {
+    assert.equal(error.phase, 'publishVerifiedInputs');
+    assert.equal(error.code, 'publication-failed');
+    assert.deepEqual(error.failureDetailsByCode, failureDetailsByCode);
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
+test('final aggregate budget failure retains the completed aggregate failure details', async () => {
+  const fixture = memoryHost(simple()), failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(context()), fixture.host, {
+    onBeforeClose(trace) {trace.failureDetailsByCode = failureDetailsByCode;},
+    onVerifiedInputs(trace) {
+      fixture.host.nowMilliseconds = () => 1e9;
+    },
+  }), error => {
+    assert.equal(error.phase, 'checkAggregateBudget');
+    assert.equal(error.code, 'SGRAPH0005');
+    assert.deepEqual(error.failureDetailsByCode, failureDetailsByCode);
+    return true;
+  });
+  assert.equal(fixture.closes, 1);
+});
+
 function authoredWithoutInline(files, changeReply) {
   return memoryHost(files, host => {
     host.nowMilliseconds = () => 0;

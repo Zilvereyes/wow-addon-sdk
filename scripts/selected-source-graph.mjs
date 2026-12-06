@@ -4,29 +4,47 @@ import {traceSelectedSources} from './selected-source-engine.mjs';
 import {composeGraphResolution} from './selected-source-resolution.mjs';
 import {buildSelectedSourceAggregate} from './selected-source-accounting.mjs';
 
-async function analyzeGraph(request, host, keepXmlSyntax) {
+async function analyzeGraph(request, host, keepXmlSyntax, beforeClose) {
   let context;
   try {context = prepareGraphContext(request);}
   catch (error) {await host.close(); throw error;}
   // trace always closes/reaps the host before resolver publication. If no quota
   // remains for a complete owned result, reject rather than publish a prefix.
   let phase = 'traceGraph';
+  let trace;
   try {
-    const trace = await traceSelectedSources(context, host, {keepXmlSyntax});
+    trace = await traceSelectedSources(context, host, {keepXmlSyntax, beforeClose});
+    const budget = trace.budget;
     phase = 'composeResolution';
     const composition = composeGraphResolution(context, trace);
     phase = 'buildAggregate';
     const aggregate = buildSelectedSourceAggregate(context, trace, composition);
     return {trace, composition, aggregate};
   } catch (error) {
-    throw Object.assign(Error('Selected-source graph analysis failed.', {cause: error}), {phase, code: error?.code});
+    throw Object.assign(Error('Selected-source graph analysis failed.', {cause: error}), {
+      phase, code: error?.code, failureDetailsByCode: trace?.failureDetailsByCode ?? {},
+    });
   }
 }
 
-export async function analyzeSelectedSourceAggregate(request, host, {onVerifiedInputs} = {}) {
-  const {trace, aggregate} = await analyzeGraph(request, host, false);
-  if (aggregate.status !== 'failed' && aggregate.discovery.complete) onVerifiedInputs?.(trace);
-  trace.budget.check();
+export async function analyzeSelectedSourceAggregate(request, host, {onVerifiedInputs, onBeforeClose} = {}) {
+  const {trace, aggregate} = await analyzeGraph(request, host, false, onBeforeClose);
+  if (aggregate.status !== 'failed' && aggregate.discovery.complete) {
+    try {onVerifiedInputs?.(trace);}
+    catch (error) {
+      throw Object.assign(Error('Selected-source graph analysis failed.', {cause: error}), {
+        phase: 'publishVerifiedInputs', code: error?.code,
+        failureDetailsByCode: aggregate.failureDetailsByCode ?? {},
+      });
+    }
+  }
+  try {trace.budget.check();}
+  catch (error) {
+    throw Object.assign(Error('Selected-source graph analysis failed.', {cause: error}), {
+      phase: 'checkAggregateBudget', code: error?.code,
+      failureDetailsByCode: aggregate.failureDetailsByCode ?? {},
+    });
+  }
   return aggregate;
 }
 
