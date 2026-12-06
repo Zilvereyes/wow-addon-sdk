@@ -10,7 +10,7 @@ export async function createSelectedSourceHost(root, context, {now = () => perfo
   const nativeFailures = {};
   const files = await createGraphFileHost(root, context, {...nativeOptions, now, budget, transientHandoffs: true,
     onFailure(event) {
-      if (event.code === 'graph-native-attributes' && isCorpusFailureCode(event.operation, event.subcode)) {
+      if (isCorpusFailureCode(event.operation, event.subcode)) {
         countFailure(nativeFailures, event.operation, event.subcode);
       }
       nativeOptions.onFailure?.(event);

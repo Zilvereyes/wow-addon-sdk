@@ -65,6 +65,26 @@ test('the aggregate reports a Windows helper protocol failure during discovery',
   assert.equal(report.issuesByCode.SGRAPH0006, 1);
 }));
 
+
+test('an expired operation retains an attribute timeout detail without changing its budget rejection', () => fixture(async root => {
+  let now = 0, ready = false;
+  const config = requested({operationMilliseconds: 100});
+  const inspectorFactory = () => ({
+    async inspect(paths) {
+      if (ready) {now = 100; throw Error('graph-attributes-timeout');}
+      return paths.map(() => ({ok: true, reparsePoint: false}));
+    },
+    async close() {},
+  });
+  const host = await createSelectedSourceHost(root, config, {inspectorFactory, now: () => now});
+  ready = true;
+  await assert.rejects(analyzeSelectedSourceAggregate(getGraphRequest(config), host), error => {
+    assert.equal(error.code, 'SGRAPH0005');
+    assert.deepEqual(error.failureDetailsByCode, {listDirectory: {'graph-attributes-timeout': 1}});
+    return true;
+  });
+}));
+
 test('composed host operation clock starts before traversal and cannot reset after bootstrap', () => fixture(async root => {
   let now = 0, opened = 0;
   const io = {...fs, openSync(...args) {opened++; return fs.openSync(...args);}};

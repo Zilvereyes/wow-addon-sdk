@@ -45,7 +45,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     try{
       const native=error!=null&&Object.hasOwn(error,failureCheck);
       onFailure({operation,outcome,code:native?error.code:check===null?'graph-native-io':null,
-        check:native?error[failureCheck]:check,...(native&&error.code==='graph-native-attributes'?{subcode:attributeSubcode(error)}:{})});
+        check:native?error[failureCheck]:check,...(native&&(error.code==='graph-native-attributes'||error.subcode)?{subcode:attributeSubcode(error)}:{})});
     }catch{ /* Diagnostics cannot replace the native operation's outcome. */ }
   }
   function check(){if(closed)fail('closed');if(budget)shared(()=>budget.check());if(now()-started>=limits.operationMilliseconds)fail('budget');}
@@ -85,7 +85,12 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
   async function inspectAttributes(paths){
     let rows;
     try{rows=await inspector.inspect(paths,remaining());}
-    catch(error){check();fail('attributes',null,attributeSubcode(error));}
+    catch(error){
+      const subcode=attributeSubcode(error);
+      try{check();}
+      catch(expired){if(expired?.code==='graph-native-budget')expired.subcode=subcode;throw expired;}
+      fail('attributes',null,subcode);
+    }
     if(!Array.isArray(rows)||rows.length!==paths.length)fail('attributes',null,'graph-attributes-protocol');
     return rows;
   }
