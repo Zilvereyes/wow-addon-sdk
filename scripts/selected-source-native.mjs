@@ -39,13 +39,13 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
   const root=path.resolve(rootInput),started=now(),inspector=inspectorFactory?inspectorFactory():null;
   const directories=new Map(),sources=new Map(),invalidDirectories=new Set(),invalidSources=new Set(),ancestors=[];
   const handoffs=transientHandoffs?new WeakMap():null;
-  let closed=false,busy=false,canonicalRoot,entriesSeen=0,records=0,stringUnits=0,chargedReadBytes=0,consumedReadBytes=0;
+  let closed=false,busy=false,initializing=true,canonicalRoot,entriesSeen=0,records=0,stringUnits=0,chargedReadBytes=0,consumedReadBytes=0;
   function report(operation,outcome,error,check=null){
     if(!onFailure||!operation)return;
     try{
       const native=error!=null&&Object.hasOwn(error,failureCheck);
       onFailure({operation,outcome,code:native?error.code:check===null?'graph-native-io':null,
-        check:native?error[failureCheck]:check,...(native&&error.code==='graph-native-attributes'?{subcode:attributeSubcode(error)}:{})});
+        check:native?error[failureCheck]:check,...(native&&(error.code==='graph-native-attributes'||error.subcode)?{subcode:attributeSubcode(error)}:{})});
     }catch{ /* Diagnostics cannot replace the native operation's outcome. */ }
   }
   function check(){if(closed)fail('closed');if(budget)shared(()=>budget.check());if(now()-started>=limits.operationMilliseconds)fail('budget');}
@@ -82,10 +82,28 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     check();const stat=io.lstatSync(absolute,{bigint:true});if(stat.isSymbolicLink())fail('link');
     return stat;
   }
-  async function inspectLinkFree(paths){
+  async function inspectAttributes(paths){
+    const allowance=remaining();
+    if(!(allowance>0))check();
     let rows;
-    try{rows=await inspector.inspect(paths,remaining());}catch(error){check();fail('attributes',null,attributeSubcode(error));}
+    try{rows=await inspector.inspect(paths,allowance);}
+    catch(error){
+      const subcode=attributeSubcode(error);
+      try{check();}
+      catch(expired){
+        if(expired?.code==='graph-native-budget'){
+          expired.subcode=subcode;
+          if(initializing)expired.failureDetailsByCode={initializeHost:{[subcode]:1}};
+        }
+        throw expired;
+      }
+      fail('attributes',null,subcode);
+    }
     if(!Array.isArray(rows)||rows.length!==paths.length)fail('attributes',null,'graph-attributes-protocol');
+    return rows;
+  }
+  async function inspectLinkFree(paths){
+    const rows=await inspectAttributes(paths);
     for(const row of rows){
       if(!row?.ok)fail('attributes',null,'graph-attributes-unavailable');
       if(row.reparsePoint)fail('link');
@@ -153,9 +171,8 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
       }
     }finally{dir.closeSync();}
     if(inspector)for(let i=0;i<entries.length;i+=128){
-      const batch=entries.slice(i,i+128);let rows;
-      try{rows=await inspector.inspect(batch.map(row=>path.join(absolute,row.name)),remaining());}
-      catch{check();fail('attributes');}
+      const batch=entries.slice(i,i+128);
+      const rows=await inspectAttributes(batch.map(row=>path.join(absolute,row.name)));
       for(let j=0;j<rows.length;j++){
         if(!rows[j].ok)fail('attributes',null,'graph-attributes-unavailable');
         if(rows[j].reparsePoint){batch[j].reparsePoint=true;batch[j].kind='link';}
@@ -274,7 +291,13 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
       ancestors.push({absolute,identity:identity(stat)});
     }
     canonicalRoot=io.realpathSync(root);
-  }catch(error){await inspector?.close();if(error?.code?.startsWith('graph-native-'))throw error;fail('root');}
+  }catch(error){
+    // Bootstrap is already failed. A second error during cleanup cannot replace its cause.
+    try{await inspector?.close();}catch{/* The inspector has already attempted to reap the helper. */}
+    if(error?.code?.startsWith('graph-native-'))throw error;
+    fail('root');
+  }
+  initializing=false;
   return{
     resolvePath:async(relative,options={})=>{
       try{return await exclusive(async()=>{
@@ -336,4 +359,3 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     async close(){closed=true;await inspector?.close();},
   };
 }
-

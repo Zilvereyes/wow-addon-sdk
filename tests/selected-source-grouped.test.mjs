@@ -1,4 +1,4 @@
-import {test, mock} from 'node:test';
+import {mock, test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +9,8 @@ import {createHash} from 'node:crypto';
 import {createSelectedSourceCounts} from '../scripts/selected-source-accounting.mjs';
 import {receiptDigest} from '../scripts/selected-source-grouped-receipt.mjs';
 import {createSelectedSourceHost} from '../scripts/selected-source-host.mjs';
+import {groupFailureSubcode} from '../scripts/selected-source-failures.mjs';
+import {context} from './selected-source-engine-fixtures.mjs';
 import {groupDigest, groupFileName, mergeAggregates, runGroupedSelectedSources} from '../scripts/selected-source-grouped.mjs';
 
 const full = fileURLToPath(new URL('../scripts/inspect-selected-addon-sources.mjs', import.meta.url));
@@ -91,8 +93,10 @@ test('a failing group does not stop later groups and only that group repeats on 
   assert.ok(fs.existsSync(path.join(receipts, groupFileName(0)))); assert.ok(fs.existsSync(path.join(receipts, groupFileName(2))));
   assert.equal(fs.existsSync(path.join(receipts, groupFileName(1))), false);
   const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0002.failed.json'), 'utf8'));
-  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'index', 'integrity', 'kind', 'outcome', 'parentPeakRssKiB', 'schemaVersion']);
+  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'failureDetailsByCode', 'index', 'integrity', 'kind', 'outcome', 'parentPeakRssKiB', 'phase', 'schemaVersion', 'subcode']);
   assert.equal(failure.code, 'SGRAPH0005');
+  assert.equal(failure.phase, 'analyzeGroup');
+  assert.equal(failure.subcode, 'SGRAPH0005');
   broken = false;
   const two = await run(second);
   assert.deepEqual(second, ['PrivateBeta']);
@@ -450,7 +454,76 @@ test('fixed graph and grouped failure codes are kept and anything else becomes n
     ...seams(name => {throw Object.assign(new Error('private text'), {code: codes[name]});})});
   const read = index => JSON.parse(fs.readFileSync(path.join(receipts, `group-000${index}.failed.json`), 'utf8')).code;
   assert.equal(read(1), 'graph-native-attributes'); assert.equal(read(2), null); assert.equal(read(3), 'SGRAPH0005');
+  const fallback = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0002.failed.json'), 'utf8'));
+  assert.equal(fallback.phase, 'analyzeGroup'); assert.equal(fallback.subcode, 'unknown');
 }));
+
+test('native helper failures keep fixed subcodes in failed group and batch receipts', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['Timeout', 'Protocol']);
+  let invocation = 0;
+  const subcodes = ['graph-attributes-timeout', 'graph-attributes-protocol'];
+  const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    ...seams(() => {throw Error('Unexpected analysis');}),
+    createHost: async (directory, _ignored, options) => {
+      const subcode = subcodes[invocation++];
+      return createSelectedSourceHost(directory, context(), {...options,
+        inspectorFactory: () => ({
+          async inspect() {throw Error(subcode);},
+          async close() {if (subcode === 'graph-attributes-timeout') throw Error('graph-attributes-reap');},
+        }),
+      });
+    },
+  });
+  for (const [index, subcode] of subcodes.entries()) {
+    const failure = JSON.parse(fs.readFileSync(path.join(receipts, `group-000${index + 1}.failed.json`), 'utf8'));
+    assert.equal(failure.code, 'graph-native-attributes');
+    assert.equal(failure.phase, 'initializeHost'); assert.equal(failure.subcode, subcode);
+  }
+  assert.deepEqual(result.report.groupFailuresByCode, {initializeHost: Object.fromEntries(subcodes.map(code => [code, 1]))});
+}));
+
+test('replay timeout details survive a later fresh-initialization budget failure', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['ReplayTimeout']);
+  const replayDetails = {listDirectory: {'graph-attributes-timeout': 1}};
+  let hostCalls = 0;
+  const run = () => runGroupedSelectedSources({root, request, receiptDirectory: receipts, runtimeId: 'authored-release',
+    ...seams(() => counts('passed')),
+    createHost: async () => {
+      hostCalls++;
+      if (hostCalls === 3) throw Object.assign(Error('budget spent'), {code: 'graph-native-budget'});
+      return {async close() {}};
+    },
+    verifyInputs: async () => {throw Object.assign(Error('replay timed out'), {code: 'graph-native-budget', failureDetailsByCode: replayDetails});},
+  });
+  const first = await run();
+  assert.equal(first.report.status, 'passed');
+  const second = await run();
+  assert.equal(second.report.status, 'failed');
+  assert.deepEqual(second.report.failureDetailsByCode, replayDetails);
+  const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.deepEqual(failure.failureDetailsByCode, replayDetails);
+}));
+
+test('a single-cause AggregateError preserves its fixed group subcode', () => {
+  const wrapped = new AggregateError([Object.assign(new Error('graph-attributes-reap'), {code: 'graph-native-attributes'})]);
+  assert.equal(groupFailureSubcode(wrapped), 'graph-attributes-reap');
+  assert.equal(groupFailureSubcode(new AggregateError([Error('graph-attributes-reap'), Error('graph-attributes-timeout')])), 'unknown');
+  const native = Error('graph-analysis-reap');
+  const graphPhase = Object.assign(new Error('analysis failed', {cause: native}), {phase: 'traceGraph'});
+  assert.equal(groupFailureSubcode(new AggregateError([graphPhase])), 'graph-analysis-reap');
+  const reverseOrder = new AggregateError([Object.assign(Error('phase wrapper'), {phase: 'traceGraph', cause: native})]);
+  assert.equal(groupFailureSubcode(reverseOrder), 'graph-analysis-reap');
+});
+
+test('merged group failure details sum only fixed phase and subcode pairs', () => {
+  const left = {...counts('passed'), failureDetailsByCode: {analyzeSource: {'graph-analysis-exit': 1}}};
+  const right = {...counts('failed'), failureDetailsByCode: {analyzeSource: {'graph-analysis-exit': 2}}};
+  assert.deepEqual(mergeAggregates([left, right]).failureDetailsByCode, {analyzeSource: {'graph-analysis-exit': 3}});
+  for (const bad of [{analyzeSource: {'private-label': 1}}, {initializeHost: {'graph-analysis-exit': 1}},
+    {analyzeSource: {'graph-analysis-exit': -1}}, {analyzeSource: ['graph-analysis-exit']}]) {
+    assert.throws(() => mergeAggregates([{...left, failureDetailsByCode: bad}]), {code: 'grouped-receipt'});
+  }
+});
 
 test('a replay miss keeps the original per-group deadline for fresh analysis', () => temporary(async base => {
   const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
@@ -483,6 +556,67 @@ test('a replay miss keeps the original per-group deadline for fresh analysis', (
   assert.equal(second.report.status, 'failed');
   const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
   assert.equal(failed.code, 'SGRAPH0005');
+}));
+
+test('integrity rejection preserves validated helper failure details without publishing discarded counts', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  let reads = 0;
+  const failureDetailsByCode = {readSource: {'graph-attributes-protocol': 1}};
+  const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    prepare: () => ({}),
+    createHost: async () => ({
+      async readSource() {
+        if (++reads > 1) throw Object.assign(Error('private helper detail'), {code: 'graph-attributes-protocol'});
+        return {fingerprint: 'before', bytes: Buffer.from('x')};
+      },
+      async close() {},
+    }),
+    analyze: async (_single, host, {onVerifiedInputs}) => {
+      await host.readSource('AlphaDir/Core.lua', 64);
+      onVerifiedInputs({directories: new Map(), files: new Map(), budget: {retain() {}, check() {}}});
+      return {...counts('passed'), failureDetailsByCode};
+    },
+  });
+  assert.equal(result.report.status, 'failed');
+  assert.equal(result.report.aggregate, null);
+  assert.deepEqual(result.report.failureDetailsByCode, failureDetailsByCode);
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.deepEqual(failed.failureDetailsByCode, failureDetailsByCode);
+  assert.equal(Object.hasOwn(failed, 'aggregate'), false);
+}));
+
+test('a later graph publication failure preserves only its validated trace failure details', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  const failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    prepare: () => ({}), createHost: async () => ({async close() {}}),
+    analyze: async () => {throw Object.assign(Error('private publication detail'), {
+      phase: 'composeResolution', code: 'SGRAPH0005', failureDetailsByCode,
+    });},
+  });
+  assert.equal(result.report.status, 'failed');
+  assert.deepEqual(result.report.failureDetailsByCode, failureDetailsByCode);
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.deepEqual(failed.failureDetailsByCode, failureDetailsByCode);
+  assert.equal(JSON.stringify(failed).includes('private publication detail'), false);
+}));
+
+test('finalization failures retain validated trace details in the failed group and batch', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  const failureDetailsByCode = {analyzeSource: {'graph-analysis-timeout': 1}};
+  const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    prepare: () => ({}), createHost: async () => ({async close() {}}),
+    analyze: async () => {throw Object.assign(Error('Selected-source graph analysis failed.', {
+      cause: Object.assign(Error('private publication detail'), {code: 'SGRAPH0005'}),
+    }), {phase: 'publishVerifiedInputs', code: 'SGRAPH0005', failureDetailsByCode});},
+  });
+  assert.equal(result.report.status, 'failed');
+  assert.deepEqual(result.report.groupFailuresByCode, {publishVerifiedInputs: {SGRAPH0005: 1}});
+  assert.deepEqual(result.report.failureDetailsByCode, failureDetailsByCode);
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.equal(failed.phase, 'publishVerifiedInputs');
+  assert.deepEqual(failed.failureDetailsByCode, failureDetailsByCode);
+  assert.equal(JSON.stringify(failed).includes('private publication detail'), false);
 }));
 
 test('merge rejects a later aggregate that adds a fixed-shape key the first one lacks', () => {

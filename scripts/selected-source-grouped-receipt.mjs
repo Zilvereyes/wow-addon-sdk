@@ -119,4 +119,3 @@ export async function verifyReceiptInputs(context, host, receipt) {
   budget.check();
   return true;
 }
-
