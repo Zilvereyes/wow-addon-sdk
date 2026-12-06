@@ -64,6 +64,17 @@ test('root/network preflight and lower entry/read/deadline budgets fail closed',
   try{now=5001;assert.equal((await timed.resolvePath('Demo/Core.lua')).status,'budget');}finally{await timed.close();}
 }));
 
+test('bootstrap failure stays primary while inspector cleanup failures are recorded',()=>fixture(async root=>{
+  const io={...fs,lstatSync(){throw Error('private root failure detail');}};
+  const inspectorFactory=()=>({async inspect(){return[];},async close(){throw Error('graph-attributes-reap');}});
+  await assert.rejects(createGraphFileHost(root,context(),{io,inspectorFactory}),error=>{
+    assert.equal(error.code,'graph-native-root');
+    assert.deepEqual(error.failureDetailsByCode,{closeHost:{'graph-attributes-reap':1}});
+    assert.equal(JSON.stringify(error.failureDetailsByCode).includes('private'),false);
+    return true;
+  });
+}));
+
 test('native growth charges the sentinel and keeps failed reservations without publication',()=>fixture(async root=>{
   const file=path.join(root,'Demo','Core.lua');fs.writeFileSync(file,'x');let mutated=false;
   const io={...fs,readSync(...args){if(!mutated){mutated=true;fs.writeFileSync(file,'xx');}return fs.readSync(...args);}};

@@ -16,7 +16,7 @@ import {createSelectedSourceCounts, validSelectedSourceCounts} from './selected-
 import {captureVerifiedInputs, receiptDigest, validInputReceipt, verifyReceiptInputs} from './selected-source-grouped-receipt.mjs';
 import {GRAPH_LIMITS} from './selected-source-profile.mjs';
 import {observeGroupIntegrity, validIntegrity, sumIntegrity} from './selected-source-integrity.mjs';
-import {countFailure, graphFailurePhase, groupFailureSubcode, isCorpusFailureCode, isCorpusFailurePhase} from './selected-source-failures.mjs';
+import {analysisSubcode, attributeSubcode, countFailure, graphFailurePhase, groupFailureSubcode, isCorpusFailureCode, isCorpusFailurePhase} from './selected-source-failures.mjs';
 
 export const GROUPED_SCHEMA_VERSION = 3;
 export const BATCH_SCHEMA_VERSION = 4;
@@ -265,7 +265,11 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         catch (error) {
           try {await host.close();} catch (cleanupError) {
             const details = safeFailureDetails(error?.failureDetailsByCode);
-            countFailure(details, 'closeHost', groupFailureSubcode(cleanupError));
+            const causes = cleanupError instanceof AggregateError ? cleanupError.errors : [cleanupError];
+            for (const cause of causes) {
+              const nativeCode = attributeSubcode(cause);
+              countFailure(details, 'closeHost', nativeCode === 'graph-attributes-unavailable' ? analysisSubcode(cause) : nativeCode);
+            }
             if (error && typeof error === 'object') error.failureDetailsByCode = details;
             else error = Object.assign(Error('Group integrity observer initialization failed.'), {
               cause: error, failureDetailsByCode: details,
