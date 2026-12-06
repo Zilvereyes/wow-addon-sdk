@@ -6,7 +6,11 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ### Selected-source discovery skips version-control directories (issue #11 A–D; SDK packages unchanged)
 
-- Broad discovery no longer lists `.git`, `.svn` or `.hg` directories and reports their count as `discovery.excludedVcsDirectories`. Explicit references into them still resolve. Version-control churn during a run no longer makes discovery incomplete.
+- Broad discovery no longer lists `.git`, `.svn` or `.hg` directories and reports their count as `discovery.excludedVcsDirectories`. Explicit references into them still resolve, with per-language `explicitlyReferencedOutsideDiscoveryFiles` preserving the completed-discovery accounting equation. Version-control churn during a run no longer makes discovery incomplete.
+
+### Selected-source batch provenance (issue #11 step 7; private tooling)
+
+- Version the grouped batch receipt and bind it to the SDK commit/tracked diff, Node runtime, exact profile-file digests, Lua input mode and optional complete WoW client build identity. Include this identity in each group resume digest; keep all local paths and source bytes out of receipts.
 
 ### v0.7.0 explicit inline Lua (source version; not published)
 

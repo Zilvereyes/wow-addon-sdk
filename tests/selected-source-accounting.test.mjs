@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {traceSelectedSources} from '../scripts/selected-source-engine.mjs';
 import {composeGraphResolution} from '../scripts/selected-source-resolution.mjs';
-import {buildSelectedSourceAggregate} from '../scripts/selected-source-accounting.mjs';
+import {buildSelectedSourceAggregate, createSelectedSourceCounts, validSelectedSourceCounts} from '../scripts/selected-source-accounting.mjs';
 import {createGraphBudget} from '../scripts/selected-source-budget.mjs';
 import {emptyGraphCalls} from '../scripts/selected-source-analysis.mjs';
 import {getGraphRequest} from '../scripts/selected-source-context.mjs';
@@ -18,7 +18,8 @@ function partitions(aggregate) {
     const row = aggregate.languages[language];
     assert.equal(row.syntaxVerdictFiles, row.syntaxAcceptedFiles + row.syntaxRejectedFiles);
     assert.equal(row.eligibleSourceFiles, row.syntaxVerdictFiles + Object.values(row.skippedBeforeSyntaxVerdict).reduce((a, b) => a + b, 0));
-    if (aggregate.discovery.complete) assert.equal(aggregate.discovery.found[language], row.eligibleSourceFiles + row.notRequestedSourceFiles);
+    if (aggregate.discovery.complete) assert.equal(aggregate.discovery.found[language] + row.explicitlyReferencedOutsideDiscoveryFiles,
+      row.eligibleSourceFiles + row.notRequestedSourceFiles);
   }
   const row = aggregate.selection;
   assert.equal(row.explicitCandidateRows, row.selectedCandidateRows + row.nonSelectedCandidateRows + row.undecidedCandidateRows);
@@ -43,7 +44,7 @@ test('actual SDK graph has unique files, separate inline calls, duplicate origin
   assert.equal(aggregate.graph.referenceOccurrences, 5); assert.equal(aggregate.resolution.declarations, 6); assert.equal(aggregate.resolution.activeGlobals, 4);
   partitions(aggregate);
   const serialized = JSON.stringify(aggregate);
-  for (const forbidden of ['authored/demo', 'Demo', 'Core', 'Out', 'Child', 'DB', 'sourcePath', 'fingerprint', 'declarationOrigins', 'message', 'conditions']) assert.equal(serialized.includes(forbidden), false, forbidden);
+  for (const forbidden of ['authored/demo', 'Demo', 'Core', 'PrivateOutput', 'Child', 'DB', 'sourcePath', 'fingerprint', 'declarationOrigins', 'message', 'conditions']) assert.equal(serialized.includes(forbidden), false, forbidden);
   // Output remains owned independently of the private trace, including nested histograms.
   aggregate.discovery.found.lua = 999; assert.equal(trace.discovery.found.lua, 3);
 });
@@ -198,6 +199,22 @@ test('histogram keys are explicitly allowlisted and exhausted budgets cannot emi
   assert.throws(fixture.aggregate, /graph-accounting-invariant/);
   const limited = unit(context(input => input.profile.limits = {retainedRecords: 1}));
   assert.throws(limited.aggregate, error => error.code === 'SGRAPH0005');
+  const unknownEmpty = unit(); unknownEmpty.trace.failureDetailsByCode = {'private-phase': {}};
+  assert.throws(unknownEmpty.aggregate, /graph-accounting-invariant/);
+  const arrayBucket = unit(); arrayBucket.trace.failureDetailsByCode = {analyzeSource: []};
+  assert.throws(arrayBucket.aggregate, /graph-accounting-invariant/);
   const fatal = unit(); fatal.trace.fatal = 'worker'; fatal.trace.issues.push({code: 'SGRAPH0007'});
   const result = fatal.aggregate(); assert.equal(result.status, 'failed'); assert.equal(result.completeUnderPolicy, false); assert.deepEqual(result.issuesByCode, {SGRAPH0007: 1});
+});
+
+test('legacy completed counts may omit only the new failure detail histogram', () => {
+  const legacy = createSelectedSourceCounts();
+  delete legacy.failureDetailsByCode;
+  assert.equal(validSelectedSourceCounts(legacy), true);
+  const incompleteShape = {...legacy}; delete incompleteShape.issuesByCode;
+  assert.equal(validSelectedSourceCounts(incompleteShape), false);
+  const unknownEmptyPhase = {...createSelectedSourceCounts(), failureDetailsByCode: {'private-phase': {}}};
+  assert.equal(validSelectedSourceCounts(unknownEmptyPhase), false);
+  const knownEmptyPhase = {...createSelectedSourceCounts(), failureDetailsByCode: {analyzeSource: {}}};
+  assert.equal(validSelectedSourceCounts(knownEmptyPhase), true);
 });

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {getGraphRequest} from './selected-source-context.mjs';
 import {requireGraphBudget} from './selected-source-budget.mjs';
+import {isCorpusFailureCode, isCorpusFailurePhase} from './selected-source-failures.mjs';
 
 const LANGUAGES = ['toc', 'lua', 'xml'];
 const APIS = ['parseToc', 'parseXml', 'analyzeLua', 'analyzeXml', 'mapXmlValueRanges'];
@@ -18,7 +19,7 @@ const invariant = condition => assert.ok(condition, 'graph-accounting-invariant'
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const counts = () => ({toc: 0, lua: 0, xml: 0});
 const languageCounts = () => ({
-  eligibleSourceFiles: 0, notRequestedSourceFiles: 0, uniqueFilesRead: 0,
+  eligibleSourceFiles: 0, explicitlyReferencedOutsideDiscoveryFiles: 0, notRequestedSourceFiles: 0, uniqueFilesRead: 0,
   syntaxVerdictFiles: 0, syntaxAcceptedFiles: 0, syntaxRejectedFiles: 0,
   skippedBeforeSyntaxVerdict: {notAttempted: 0, readRejected: 0, encodingRejected: 0, resourceRejected: 0,
     workerRejected: 0, backendRejected: 0, invariantRejected: 0},
@@ -28,7 +29,7 @@ const languageCounts = () => ({
   analysisDiagnosticsByCode: {}, occurrenceDiagnosticsByCode: {},
   sourceIntegrity: {checked: 0, matching: 0, changed: 0, verificationFailures: 0},
 });
-const empty = () => ({
+export const createSelectedSourceCounts = () => ({
   schemaVersion: 1, status: 'incomplete', completeUnderPolicy: false, fullParsing: false, clientConformance: false,
   discovery: {complete: false, entriesVisited: 0, found: counts(), rejectedLinks: 0, unrepresentableEntries: 0, excludedVcsDirectories: 0},
   selection: {requestedGroups: 0, selected: 0, noMatch: 0, unresolved: 0, ambiguous: 0, invalid: 0, notInvoked: 0,
@@ -46,7 +47,43 @@ const empty = () => ({
   resolution: {eligibleGroups: 0, blockedGroups: 0, coreComplete: false, complete: false, declarations: 0,
     activeGlobals: 0, availability: {active: 0, inactive: 0, unknown: 0}, issuesByCode: {}},
   issuesByCode: {},
+  failureDetailsByCode: {},
 });
+
+const histogramCodes = new Map([
+  ...LANGUAGES.flatMap(language => ['analysisDiagnosticsByCode', 'occurrenceDiagnosticsByCode']
+    .map(field => [`languages.${language}.${field}`, DIAGNOSTICS])),
+  ['graph.guardIssuesByCode', GUARD_CODES],
+  ['inlineLua.diagnosticsByCode', DIAGNOSTICS],
+  ['resolution.issuesByCode', RESOLUTION_CODES],
+  ['issuesByCode', GRAPH_CODES],
+]);
+const countShape = createSelectedSourceCounts();
+
+/** Revalidate stored tooling counts against the producer's shape and its fixed code sets. */
+export function validSelectedSourceCounts(input) {
+  // The added detail histogram is the only backwards-compatible omission in
+  // previously completed aggregates. Keep every other field strict.
+  if (input !== null && typeof input === 'object' && !Array.isArray(input) &&
+      !Object.hasOwn(input, 'failureDetailsByCode')) input = {...input, failureDetailsByCode: {}};
+  function valid(value, expected, key) {
+    if (key === 'failureDetailsByCode') return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+      Object.entries(value).every(([phase, codes]) => isCorpusFailurePhase(phase) && codes !== null && typeof codes === 'object' && !Array.isArray(codes) &&
+        Object.entries(codes).every(([code, count]) => isCorpusFailureCode(phase, code) && integer(count)));
+    const codes = histogramCodes.get(key);
+    if (codes) return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+      Object.entries(value).every(([code, count]) => codes.has(code) && integer(count));
+    if (expected === null || typeof expected !== 'object') {
+      if (key === 'status') return ['passed', 'incomplete', 'failed'].includes(value);
+      if (key === 'schemaVersion') return value === expected;
+      return typeof expected === 'boolean' ? typeof value === 'boolean' : integer(value);
+    }
+    return value !== null && typeof value === 'object' && !Array.isArray(value) &&
+      Object.keys(value).length === Object.keys(expected).length &&
+      Object.keys(expected).every(cell => Object.hasOwn(value, cell) && valid(value[cell], expected[cell], key ? `${key}.${cell}` : cell));
+  }
+  return valid(input, countShape, '');
+}
 
 // File-owned XML diagnostics include its provider/inline/map calls once. Inline occurrences
 // do not count those calls a second time; a repeated file occurrence does repeat its diagnostics.
@@ -70,7 +107,7 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   const request = getGraphRequest(context), budget = requireGraphBudget(trace.budget, context);
   budget.check();
   // Reserve the complete fixed wire shape before retaining any aggregate output.
-  const aggregate = budget.copy(empty()), {selection, graph, inlineLua, resolution} = aggregate;
+  const aggregate = budget.copy(createSelectedSourceCounts()), {selection, graph, inlineLua, resolution} = aggregate;
   let diagnosticCount = 0;
   const add = (target, key, value = 1) => {
     budget.check(); invariant(integer(value) && Object.hasOwn(target, key) && integer(target[key]) && Number.isSafeInteger(target[key] + value));
@@ -117,7 +154,7 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   }
   for (const file of trace.files.values()) {
     budget.check(); invariant(LANGUAGES.includes(file.language)); const target = aggregate.languages[file.language];
-    add(target, 'eligibleSourceFiles'); if (file.fingerprint !== null) add(target, 'uniqueFilesRead');
+    add(target, 'eligibleSourceFiles'); if (file.outsideDiscovery === true) add(target, 'explicitlyReferencedOutsideDiscoveryFiles'); if (file.fingerprint !== null) add(target, 'uniqueFilesRead');
     for (const [field, source] of [['sourceRequestsSubmitted', 'submitted'], ['sourceRequestsCompleted', 'completed'],
       ['sourceRequestsFailed', 'failed'], ['failedRequestsWithUnknownStages', 'unknownStages'], ['reusedAnalyses', 'reuses']]) add(target, field, file[source]);
     invariant(file.completed + file.failed <= file.submitted && file.unknownStages <= file.failed);
@@ -138,10 +175,13 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   for (const language of LANGUAGES) {
     const target = aggregate.languages[language], found = aggregate.discovery.found[language];
     // Partial discovery never fabricates an exact inventory equation.
-    target.notRequestedSourceFiles = Math.max(0, found - target.eligibleSourceFiles);
+    const eligibleOutsideDiscovery = target.explicitlyReferencedOutsideDiscoveryFiles;
+    invariant(eligibleOutsideDiscovery <= target.eligibleSourceFiles);
+    target.notRequestedSourceFiles = Math.max(0, found - (target.eligibleSourceFiles - eligibleOutsideDiscovery));
     invariant(target.syntaxVerdictFiles === target.syntaxAcceptedFiles + target.syntaxRejectedFiles);
     invariant(target.eligibleSourceFiles === target.syntaxVerdictFiles + Object.values(target.skippedBeforeSyntaxVerdict).reduce((sum, value) => sum + value, 0));
-    if (aggregate.discovery.complete) invariant(found === target.eligibleSourceFiles + target.notRequestedSourceFiles);
+    if (aggregate.discovery.complete) invariant(found + target.explicitlyReferencedOutsideDiscoveryFiles ===
+      target.eligibleSourceFiles + target.notRequestedSourceFiles);
   }
   for (const analysis of trace.analyses) {
     budget.check(); const file = trace.files.get(analysis.sourcePath); if (!matching(file)) continue;
@@ -206,6 +246,16 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   invariant(inlineLua.attemptedBodies === inlineLua.syntaxAccepted + inlineLua.syntaxRejected + inlineLua.resourceBlocked + inlineLua.backendBlocked);
   invariant(inlineLua.syntaxAccepted === inlineLua.lexicalComplete + inlineLua.lexicalIncomplete);
   invariant(resolution.declarations === resolution.availability.active + resolution.availability.inactive + resolution.availability.unknown);
+  const failureDetails = trace.failureDetailsByCode ?? {};
+  invariant(failureDetails !== null && typeof failureDetails === 'object' && !Array.isArray(failureDetails));
+  for (const [phase, counts] of Object.entries(failureDetails)) {
+    invariant(isCorpusFailurePhase(phase) && counts !== null && typeof counts === 'object' && !Array.isArray(counts));
+    for (const [subcode, count] of Object.entries(counts)) {
+      budget.check();
+      invariant(isCorpusFailureCode(phase, subcode) && integer(count));
+    }
+  }
+  aggregate.failureDetailsByCode = budget.copy(failureDetails);
   resolution.complete = trace.fatal === null && aggregate.discovery.complete && composition.complete === true && resolution.coreComplete && selection.selected > 0 &&
     resolution.blockedGroups === 0 && graph.unknownGuards === 0 && inlineLua.skippedMissingContext === 0 && inlineLua.lexicalIncomplete === 0;
   aggregate.completeUnderPolicy = resolution.complete;
