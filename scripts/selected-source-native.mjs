@@ -8,7 +8,7 @@ import {normalizeGraphPath} from './selected-source-profile.mjs';
 import {readBoundedFile} from './read-bounded-file.mjs';
 import {createWindowsPathInspector} from './selected-source-windows.mjs';
 import {requireGraphBudget} from './selected-source-budget.mjs';
-import {attributeSubcode} from './selected-source-failures.mjs';
+import {attributeSubcode, countFailure} from './selected-source-failures.mjs';
 
 const failureCheck=Symbol('native failure check');
 const failureSnapshot=Symbol('native failure snapshot');
@@ -292,10 +292,14 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     }
     canonicalRoot=io.realpathSync(root);
   }catch(error){
-    // Bootstrap is already failed. A second error during cleanup cannot replace its cause.
-    try{await inspector?.close();}catch{/* The inspector has already attempted to reap the helper. */}
-    if(error?.code?.startsWith('graph-native-'))throw error;
-    fail('root');
+    // Keep the bootstrap cause primary while recording any failed helper cleanup.
+    const primary=error?.code?.startsWith('graph-native-')?error:Object.assign(Error('graph-native-root'),{code:'graph-native-root'});
+    try{await inspector?.close();}catch(cleanupError){
+      const details=primary.failureDetailsByCode??{};
+      countFailure(details,'closeHost',attributeSubcode(cleanupError));
+      primary.failureDetailsByCode=details;
+    }
+    throw primary;
   }
   initializing=false;
   return{
