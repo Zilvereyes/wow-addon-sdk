@@ -161,7 +161,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
       const batch=entries.slice(i,i+128);
       const rows=await inspectAttributes(batch.map(row=>path.join(absolute,row.name)));
       for(let j=0;j<rows.length;j++){
-        if(!rows[j].ok)fail('changed','directory-entry-attributes',{kind:'directory',key});
+        if(!rows[j].ok)fail('attributes',null,'graph-attributes-unavailable');
         if(rows[j].reparsePoint){batch[j].reparsePoint=true;batch[j].kind='link';}
       }
     }
