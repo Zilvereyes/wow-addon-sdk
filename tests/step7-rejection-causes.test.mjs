@@ -35,7 +35,7 @@ test('TOC0001 causes: a heading line without a directive colon and a directive l
   assert.deepEqual(codes(parseToc('## Title A\n', 'Authored.toc')), ['TOC0001']);
 });
 
-test('TOC controls: an empty ## line and a repeated SavedVariables name are not rejections', () => {
+test('TOC0001 cause: unsupported bracketed header annotation has its own diagnostic path', () => {\n  const result = parseToc('## SavedVariables [Unsupported]: A\\n', 'Authored.toc');\n  assert.deepEqual(codes(result), ['TOC0001']);\n  assert.match(result.diagnostics[0].message, /Unsupported or malformed TOC header annotation/u);\n  assert.deepEqual(result.diagnostics[0].source.range, {\n    start: {line: 0, column: 18}, end: {line: 0, column: 31},\n  });\n});\n\ntest('TOC controls: an empty ## line and a repeated SavedVariables name are not rejections', () => {
   assert.deepEqual(codes(parseToc('## Title: A\n##\n', 'Authored.toc')), []);
   const repeated = parseToc('## SavedVariables: A, A\n', 'Authored.toc');
   assert.deepEqual((repeated.diagnostics ?? []).map(row => `${row.severity}:${row.code}`), ['warning:TOC0002']);
