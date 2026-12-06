@@ -93,7 +93,7 @@ test('a failing group does not stop later groups and only that group repeats on 
   assert.ok(fs.existsSync(path.join(receipts, groupFileName(0)))); assert.ok(fs.existsSync(path.join(receipts, groupFileName(2))));
   assert.equal(fs.existsSync(path.join(receipts, groupFileName(1))), false);
   const failure = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0002.failed.json'), 'utf8'));
-  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'index', 'integrity', 'kind', 'outcome', 'parentPeakRssKiB', 'phase', 'schemaVersion', 'subcode']);
+  assert.deepEqual(Object.keys(failure).sort(), ['code', 'digest', 'durationMilliseconds', 'failureDetailsByCode', 'index', 'integrity', 'kind', 'outcome', 'parentPeakRssKiB', 'phase', 'schemaVersion', 'subcode']);
   assert.equal(failure.code, 'SGRAPH0005');
   assert.equal(failure.phase, 'analyzeGroup');
   assert.equal(failure.subcode, 'SGRAPH0005');
@@ -511,6 +511,33 @@ test('a replay miss keeps the original per-group deadline for fresh analysis', (
   assert.equal(second.report.status, 'failed');
   const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
   assert.equal(failed.code, 'SGRAPH0005');
+}));
+
+test('integrity rejection preserves validated helper failure details without publishing discarded counts', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  let reads = 0;
+  const failureDetailsByCode = {readSource: {'graph-attributes-protocol': 1}};
+  const result = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    prepare: () => ({}),
+    createHost: async () => ({
+      async readSource() {
+        if (++reads > 1) throw Object.assign(Error('private helper detail'), {code: 'graph-attributes-protocol'});
+        return {fingerprint: 'before', bytes: Buffer.from('x')};
+      },
+      async close() {},
+    }),
+    analyze: async (_single, host, {onVerifiedInputs}) => {
+      await host.readSource('AlphaDir/Core.lua', 64);
+      onVerifiedInputs({directories: new Map(), files: new Map(), budget: {retain() {}, check() {}}});
+      return {...counts('passed'), failureDetailsByCode};
+    },
+  });
+  assert.equal(result.report.status, 'failed');
+  assert.equal(result.report.aggregate, null);
+  assert.deepEqual(result.report.failureDetailsByCode, failureDetailsByCode);
+  const failed = JSON.parse(fs.readFileSync(path.join(receipts, 'group-0001.failed.json'), 'utf8'));
+  assert.deepEqual(failed.failureDetailsByCode, failureDetailsByCode);
+  assert.equal(Object.hasOwn(failed, 'aggregate'), false);
 }));
 
 test('merge rejects a later aggregate that adds a fixed-shape key the first one lacks', () => {

@@ -199,6 +199,10 @@ test('histogram keys are explicitly allowlisted and exhausted budgets cannot emi
   assert.throws(fixture.aggregate, /graph-accounting-invariant/);
   const limited = unit(context(input => input.profile.limits = {retainedRecords: 1}));
   assert.throws(limited.aggregate, error => error.code === 'SGRAPH0005');
+  const unknownEmpty = unit(); unknownEmpty.trace.failureDetailsByCode = {'private-phase': {}};
+  assert.throws(unknownEmpty.aggregate, /graph-accounting-invariant/);
+  const arrayBucket = unit(); arrayBucket.trace.failureDetailsByCode = {analyzeSource: []};
+  assert.throws(arrayBucket.aggregate, /graph-accounting-invariant/);
   const fatal = unit(); fatal.trace.fatal = 'worker'; fatal.trace.issues.push({code: 'SGRAPH0007'});
   const result = fatal.aggregate(); assert.equal(result.status, 'failed'); assert.equal(result.completeUnderPolicy, false); assert.deepEqual(result.issuesByCode, {SGRAPH0007: 1});
 });
