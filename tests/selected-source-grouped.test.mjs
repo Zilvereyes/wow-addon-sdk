@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import {mock, test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -107,6 +107,29 @@ test('a failing group does not stop later groups and only that group repeats on 
   assert.deepEqual(two.report.timing.perGroupMilliseconds.length, 3);
 }));
 
+test('a partial receipt write is cleaned so the same process can retry', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base), request = requestFor(['AlphaDir']);
+  const write = fs.writeFileSync;
+  let injected = false;
+  const stub = mock.method(fs, 'writeFileSync', function (filename, data, options) {
+    if (!injected && String(filename).endsWith(`group-0001.json.${process.pid}.tmp`)) {
+      injected = true;
+      write.call(fs, filename, 'partial receipt', options);
+      throw Object.assign(Error('simulated disk-full detail'), {code: 'ENOSPC'});
+    }
+    return write.call(fs, filename, data, options);
+  });
+  try {
+    await assert.rejects(runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+      ...seams(() => counts('passed'))}), {code: 'ENOSPC'});
+  } finally {stub.mock.restore();}
+  assert.equal(injected, true);
+  assert.equal(fs.existsSync(path.join(receipts, `group-0001.json.${process.pid}.tmp`)), false);
+  const retried = await runGroupedSelectedSources({root, request, receiptDirectory: receipts,
+    ...seams(() => counts('passed'))});
+  assert.equal(retried.exitCode, 0);
+  assert.equal(retried.report.groups.completed, 1);
+}));
 test('receipts and the batch receipt never contain addon identities, directories or error text', () => temporary(async base => {
   const {root, receipts} = emptyInstallation(base);
   const request = requestFor(['PrivateAlpha', 'PrivateBeta']);
