@@ -16,8 +16,10 @@ import {createSelectedSourceCounts, validSelectedSourceCounts} from './selected-
 import {captureVerifiedInputs, receiptDigest, validInputReceipt, verifyReceiptInputs} from './selected-source-grouped-receipt.mjs';
 import {GRAPH_LIMITS} from './selected-source-profile.mjs';
 import {observeGroupIntegrity, validIntegrity, sumIntegrity} from './selected-source-integrity.mjs';
+import {countFailure, graphFailurePhase, groupFailureSubcode, isCorpusFailureCode, isCorpusFailurePhase} from './selected-source-failures.mjs';
 
 export const GROUPED_SCHEMA_VERSION = 3;
+export const BATCH_SCHEMA_VERSION = 4;
 const RECEIPT_LIMIT = 1024 * 1024;
 const FAILURE_CODES = new Set(['SGRAPH0001', 'SGRAPH0005', 'SGRAPH0007',
   'graph-native-attributes', 'graph-native-budget', 'graph-native-busy', 'graph-native-changed',
@@ -31,12 +33,64 @@ const record = value => value !== null && typeof value === 'object' && !Array.is
 const integer = value => Number.isSafeInteger(value) && value >= 0;
 const invalidReceipt = () => Object.assign(new Error('Invalid grouped receipt.'), {code: 'grouped-receipt'});
 
+function sumFailureDetails(target, source) {
+  if (!record(source)) throw invalidReceipt();
+  for (const [phase, codes] of Object.entries(source)) {
+    if (!isCorpusFailurePhase(phase) || !record(codes)) throw invalidReceipt();
+    for (const [code, value] of Object.entries(codes)) {
+      if (!isCorpusFailureCode(phase, code) || !integer(value)) throw invalidReceipt();
+      const bucket = target[phase] ??= {};
+      const sum = (bucket[code] ?? 0) + value;
+      if (!integer(sum)) throw invalidReceipt();
+      bucket[code] = sum;
+    }
+  }
+}
+
+function safeFailureDetails(source) {
+  if (!record(source)) return {};
+  const copy = {};
+  for (const [phase, codes] of Object.entries(source)) {
+    if (!isCorpusFailurePhase(phase) || !record(codes)) return {};
+    const bucket = {};
+    for (const [code, value] of Object.entries(codes)) {
+      if (!isCorpusFailureCode(phase, code) || !integer(value)) return {};
+      bucket[code] = value;
+    }
+    copy[phase] = bucket;
+  }
+  return copy;
+}
+
 export const groupFileName = index => `group-${String(index + 1).padStart(4, '0')}.json`;
 const failedFileName = index => `group-${String(index + 1).padStart(4, '0')}.failed.json`;
 
-/** Binds the receipt to the original request, runtime label and installation identity. */
-export function groupDigest(request, group, runtimeId = '', installation = null) {
-  return receiptDigest({runtimeId, installation, request: {...request, profile: {...request.profile, addons: [group]}}});
+const validHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value);
+const clientFamilies = new Set(['unknown', 'retail', 'classic-era', 'tbc-classic', 'wrath-classic', 'cataclysm-classic', 'mists-classic']);
+function validRunProvenance(value) {
+  if (!record(value) || Object.keys(value).length !== 5 ||
+      !record(value.source) || Object.keys(value.source).length !== 2 ||
+      !/^[0-9a-f]{40,64}$/u.test(value.source.commit) || !validHash(value.source.trackedDiffSha256) ||
+      !record(value.runtime) || Object.keys(value.runtime).length !== 3 ||
+      typeof value.runtime.node !== 'string' || !/^v\d+\.\d+\.\d+/u.test(value.runtime.node) ||
+      typeof value.runtime.platform !== 'string' || !/^[a-z0-9_-]{1,32}$/u.test(value.runtime.platform) ||
+      typeof value.runtime.arch !== 'string' || !/^[a-z0-9_-]{1,32}$/u.test(value.runtime.arch) ||
+      !record(value.profileDigests) || Object.keys(value.profileDigests).length !== 4 ||
+      !['graph', 'resolution', 'xmlProvider', 'xmlInlineLua'].every(key => validHash(value.profileDigests[key])) ||
+      !['bounded', 'corpus-files'].includes(value.luaInputProfile)) return false;
+  if (value.client === null) return true;
+  return record(value.client) && Object.keys(value.client).length === 5 && clientFamilies.has(value.client.family) &&
+    typeof value.client.version === 'string' && /^\d+(?:\.\d+){1,3}$/u.test(value.client.version) &&
+    Number.isSafeInteger(value.client.build) && value.client.build > 0 &&
+    Number.isSafeInteger(value.client.interfaceVersion) && value.client.interfaceVersion > 0 &&
+    Number.isSafeInteger(value.client.project) && value.client.project >= 0;
+}
+
+/** Binds the receipt to the original request, run provenance, runtime label and installation identity. */
+export function groupDigest(request, group, runtimeId = '', installation = null, provenance = null) {
+  const identity = {runtimeId, installation, request: {...request, profile: {...request.profile, addons: [group]}}};
+  if (provenance !== null) identity.provenance = provenance;
+  return receiptDigest(identity);
 }
 
 function checkedDirectory(directory) {
@@ -78,7 +132,7 @@ function writeAtomic(directory, name, value) {
     fs.writeFileSync(temporary, text, {flag: 'wx'});
     fs.renameSync(temporary, target);
   } catch (error) {
-    try {fs.rmSync(temporary, {force: true});} catch { /* Preserve the original write/rename failure. */ }
+    try {fs.rmSync(temporary, {force: true});} catch { /* Preserve the original write or rename failure. */ }
     throw error;
   }
 }
@@ -100,8 +154,16 @@ export function mergeAggregates(aggregates) {
   }
   for (const [index, aggregate] of aggregates.entries()) {
     if (!validSelectedSourceCounts(aggregate)) throw invalidReceipt();
-    const {schemaVersion: _schema, status: _state, ...counts} = aggregate;
+    const {schemaVersion: _schema, status: _state, failureDetailsByCode = {}, ...counts} = aggregate;
     add(merged, counts, index === 0);
+    for (const [phase, codes] of Object.entries(failureDetailsByCode)) {
+      for (const [code, value] of Object.entries(codes)) {
+        const target = merged.failureDetailsByCode[phase] ??= {};
+        const sum = (target[code] ?? 0) + value;
+        if (!integer(sum)) throw invalidReceipt();
+        target[code] = sum;
+      }
+    }
   }
   return merged;
 }
@@ -129,9 +191,10 @@ function readReceipt(directory, index, digest, maximumSources, maximumDirectorie
  * or passed receipt can resume only after a separate bounded native replay matches it.
  * Test seams are trusted internal parameters, never CLI data.
  */
-export async function runGroupedSelectedSources({root, request, receiptDirectory, runtimeId = '', resume = true,
+export async function runGroupedSelectedSources({root, request, receiptDirectory, runtimeId = '', resume = true, provenance = null,
   prepare = prepareGraphContext, createHost = createSelectedSourceHost, analyze = analyzeSelectedSourceAggregate,
   verifyInputs = verifyReceiptInputs, now = () => performance.now()}) {
+  if (provenance !== null && !validRunProvenance(provenance)) throw invalidReceipt();
   const corpus = checkedDirectory(root), receipts = checkedDirectory(receiptDirectory);
   if (!outsideCorpus(corpus.canonical, receipts.canonical)) throw invalidReceipt();
   const directory = receipts.canonical;
@@ -161,11 +224,15 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
     const groups = request.profile.addons, completed = [], integrities = [], timings = [], failedIndexes = [];
     const identity = [corpus.canonical, String(corpus.dev), String(corpus.ino), process.version, process.platform, process.arch];
     let resumed = 0;
+    const groupFailuresByCode = {}, failedFailureDetailsByCode = {};
     for (let index = 0; index < groups.length; index++) {
       const single = {...request, profile: {...request.profile, addons: [groups[index]]}};
       const started = now();
-      const digest = groupDigest(request, groups[index], runtimeId, identity);
+      const digest = groupDigest(request, groups[index], runtimeId, identity, provenance);
       let aggregate = null, inputs = null, code = null, observer = null, integrity = null, integrityFinished = false;
+      let failureDetailsByCode = {};
+      let replayFailureDetailsByCode = {};
+      let phase = 'prepareGroup', subcode = 'unknown';
       try {
         const context = prepare(single);
         const maximumSources = single.profile.limits?.sourceNodes ?? GRAPH_LIMITS.sourceNodes;
@@ -174,10 +241,14 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         const saved = resume && runtimeId ? readReceipt(directory, index, digest, maximumSources, maximumDirectories) : null;
         if (saved) {
           let matching = false;
+          phase = 'initializeHost';
           const replay = await createHost(root, context, {now, began: started});
           try {matching = await verifyInputs(context, replay, saved.inputs);}
-          catch { /* A verification miss requires fresh analysis under the original deadline. */ }
-          finally {await replay.close();}
+          catch (error) {
+            replayFailureDetailsByCode = safeFailureDetails(error?.failureDetailsByCode);
+            /* A verification miss requires fresh analysis under the original deadline. */
+          }
+          finally {phase = 'closeHost'; await replay.close();}
           if (matching && now() - started < (single.profile.limits?.operationMilliseconds ?? GRAPH_LIMITS.operationMilliseconds)) {
             resumed++; completed.push(saved.aggregate); integrities.push(saved.integrity);
             timings.push(Math.max(0, Math.round(now() - started)));
@@ -185,29 +256,43 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
           }
         }
 
+        phase = 'initializeHost';
         const host = await createHost(root, context, {now, began: started});
         try {observer = observeGroupIntegrity(host, root, context);}
         catch (error) {
           try {await host.close();} catch { /* Preserve the observer-construction failure. */ }
           throw error;
         }
+        phase = 'analyzeGroup';
         aggregate = await analyze(single, observer.host, {
           onBeforeClose: async () => {integrity = await observer.finish(); integrityFinished = true;},
           onVerifiedInputs: trace => {
-          if (!canReuseProof(trace, groups[index])) {inputs = null; return;}
-          try {inputs = captureVerifiedInputs(trace);}
-          catch (error) {if (proofRetentionExhausted(error)) {inputs = null; return;} throw error;}
-        }});
+            if (!canReuseProof(trace, groups[index])) {inputs = null; return;}
+            try {inputs = captureVerifiedInputs(trace);}
+            catch (error) {if (proofRetentionExhausted(error)) {inputs = null; return;} throw error;}
+          }});
+        phase = 'aggregateGroup';
         if (!validSelectedSourceCounts(aggregate)) throw invalidReceipt();
         if (!validInputReceipt(inputs, maximumSources, maximumDirectories)) inputs = null;
       } catch (error) {
         aggregate = null;
         code = FAILURE_CODES.has(error?.code) ? error.code : null;
+        phase = graphFailurePhase(error, phase);
+        subcode = groupFailureSubcode(error);
+        failureDetailsByCode = safeFailureDetails(error?.failureDetailsByCode);
+        sumFailureDetails(failureDetailsByCode, replayFailureDetailsByCode);
       }
       if (observer && !integrityFinished) try {integrity = await observer.finish();} catch {integrity = null;}
-      if (aggregate && !validIntegrity(integrity)) {aggregate = null; code = 'grouped-integrity';}
-      else if (aggregate && (integrity.hashUnavailable > 0 || integrity.directoriesUnavailable > 0)) {aggregate = null; code = 'grouped-source-unavailable';}
-      else if (aggregate && (integrity.changedDuringGroup > 0 || integrity.directoriesChangedDuringGroup > 0)) {aggregate = null; code = 'grouped-source-changed';}
+      if (aggregate && !validIntegrity(integrity)) {
+        failureDetailsByCode = aggregate.failureDetailsByCode ?? {};
+        aggregate = null; code = subcode = 'grouped-integrity'; phase = 'integrity';
+      } else if (aggregate && (integrity.hashUnavailable > 0 || integrity.directoriesUnavailable > 0)) {
+        failureDetailsByCode = aggregate.failureDetailsByCode ?? {};
+        aggregate = null; code = subcode = 'grouped-source-unavailable'; phase = 'integrity';
+      } else if (aggregate && (integrity.changedDuringGroup > 0 || integrity.directoriesChangedDuringGroup > 0)) {
+        failureDetailsByCode = aggregate.failureDetailsByCode ?? {};
+        aggregate = null; code = subcode = 'grouped-source-changed'; phase = 'integrity';
+      }
       const durationMilliseconds = Math.max(0, Math.round(now() - started));
       const parentPeakRssKiB = Math.max(0, Math.round(process.resourceUsage().maxRSS));
       timings.push(durationMilliseconds);
@@ -225,11 +310,13 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
         completed.push(aggregate); integrities.push(integrity);
       } else {
         failedIndexes.push(index);
+        countFailure(groupFailuresByCode, phase, subcode);
+        sumFailureDetails(failedFailureDetailsByCode, failureDetailsByCode);
         fs.rmSync(path.join(directory, groupFileName(index)), {force: true});
         if (validIntegrity(integrity)) integrities.push(integrity);
         writeAtomic(directory, failedFileName(index), {schemaVersion: GROUPED_SCHEMA_VERSION,
-          kind: 'selected-source-group', index, digest, outcome: 'failed', code,
-          ...(validIntegrity(integrity) ? {integrity} : {}), durationMilliseconds, parentPeakRssKiB});
+          kind: 'selected-source-group', index, digest, outcome: 'failed', code, failureDetailsByCode,
+          ...(validIntegrity(integrity) ? {integrity} : {}), phase, subcode, durationMilliseconds, parentPeakRssKiB});
       }
     }
     assertDestination();
@@ -241,13 +328,14 @@ export async function runGroupedSelectedSources({root, request, receiptDirectory
       passed: 0, incomplete: 0, faulted: 0};
     for (const aggregate of completed) counts[{passed: 'passed', incomplete: 'incomplete', failed: 'faulted'}[aggregate.status]]++;
     const status = counts.threw > 0 || counts.faulted > 0 ? 'failed' : counts.incomplete > 0 ? 'incomplete' : 'passed';
-    const batch = {schemaVersion: GROUPED_SCHEMA_VERSION, kind: 'selected-source-batch', aggregation: 'sum-of-per-group-runs',
+    const batch = {schemaVersion: BATCH_SCHEMA_VERSION, kind: 'selected-source-batch', aggregation: 'sum-of-per-group-runs',
+      provenance,
       status, groups: counts, timing: {totalGroupMilliseconds: timings.reduce((sum, value) => sum + value, 0),
         maximumGroupMilliseconds: Math.max(0, ...timings), perGroupMilliseconds: timings},
+      groupFailuresByCode, failureDetailsByCode: failedFailureDetailsByCode,
       aggregate: completed.length > 0 ? mergeAggregates(completed) : null,
       integrity: integrities.length > 0 ? sumIntegrity(integrities) : null};
     writeAtomic(directory, BATCH_FILE, batch);
     return {report: batch, exitCode: status === 'passed' ? 0 : 1};
   }
 }
-
