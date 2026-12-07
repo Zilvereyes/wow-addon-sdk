@@ -62,7 +62,7 @@ The user supplied chat output from a second self-authored probe in the Classic E
 
 The TOC entries `C_Family_[Family].lua` and `C_Game_[Game].lua` selected the `Classic` and `Vanilla` files from nine candidates each.
 
-Together, the two probes are consistent with a Script lookup that prefers the containing XML directory and falls back when that target is missing. The follow-up XML file was one directory below the AddOn root, so its parent directory and the AddOn root were the same place. The fallback base still needs a deeper fixture, and Include fallback has not been tested. The SDK resolver and profiles are unchanged.
+The first probe shows which candidate was selected when both existed. The follow-up shows that a Script can load when only the alternate candidate exists. They used different references, and the follow-up build is unknown, so a lookup order that prefers the XML directory and then tries another base is an inference and not an observation. `Sub\Probe.xml` is in `Sub`, and the parent of `Sub` is the AddOn root. The follow-up therefore cannot distinguish the AddOn root from the parent of the XML directory. A deeper fixture is needed to identify the base. To test the order, keep the Script reference and client build fixed and vary which candidate files exist. Alternate bases for Include have not been tested. The SDK resolver and profiles are unchanged.
 
 The generated suffix/heading scenarios above remain a separate probe. Copying them into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
 
