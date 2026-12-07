@@ -294,7 +294,7 @@ test('a validated backend failure can confirm a direct API attempt without inven
 });
 
 test('TOC leading filename spaces, BOM, directives and SavedVariables scopes retain actual semantics', async () => {
-  const input = request('toc', '\uFEFF## SavedVariables[AllowLoadGameType vanilla]: One, Ou[AllowLoad yes]t\r\n## SavedVariablesPerCharacter: Character\r\n File.lua\r\n## unsupported heading');
+  const input = request('toc', '\uFEFF## SavedVariables[AllowLoadGameType vanilla]: One, Ou[AllowLoad yes]t\r\n## SavedVariablesPerCharacter: Character\r\n File.lua\r\n## Section heading\r\n## Verſion heading\r\n## X-ſ heading\r\n## Title without colon');
   const client = createGraphAnalyzer();
   try {
     const reply = await client.analyze(input);
@@ -334,14 +334,19 @@ test('corpus Lua accepts more than the inline-only 50000 declaration cap', async
 });
 
 test('TOC diagnostic state and CSV/custom aliases are independently complete', async () => {
-  const content = '## invalid heading\n##\n## SavedVariables: Good,,end,Good\n## SavedVariablesPerCharacter: Good\n## Interface: 11508,, 11509\n## DepSomething: Core, Core\n## RequiredDeps: Other\n## OptionalDeps: Optional\n## X-Embeds: One, Two\n## x-EMBEDS: Three\n## Embed: Custom\n## Title[Unsupported yes]: Invalid\nCore.lua [Bootstrap]\nCore.lua [Bootſtrap]\n';
+  const content = '## Section heading\n## X-Missing colon\n## Unreadable heading: text\n##\n## SavedVariables: Good,,end,Good\n## SavedVariablesPerCharacter: Good\n## Interface: 11508,, 11509\n## DepSomething: Core, Core\n## RequiredDeps: Other\n## OptionalDeps: Optional\n## X-Embeds: One, Two\n## x-EMBEDS: Three\n## Embed: Custom\n## Title[Unsupported yes]: Invalid\nCore.lua [Bootstrap]\nCore.lua [Bootſtrap]\n';
   const input = request('toc', content), client = createGraphAnalyzer();
   try {
     const output = await client.analyze(input);
     const reply = {...output, failure: null};
-    assert.ok(reply.result.parsed.diagnostics.some(row => row.code === 'TOC0001'));
-    reply.result.parsed.diagnostics = [];
-    assert.throws(() => verifyGraphAnalysisReply(reply, input));
+    assert.deepEqual(reply.result.parsed.entries.slice(0, 4).map(row => row.kind), ['comment', 'invalid', 'invalid', 'comment']);
+    assert.deepEqual(reply.result.parsed.diagnostics.slice(0, 2).map(row => row.message), ['Missing colon after TOC field X-Missing', 'Expected ## Directive: Value']);
+    // A heading reported as invalid and a lost colon reported as a comment are both rejected.
+    for (const alter of [parsed => {parsed.entries[0].kind = 'invalid';}, parsed => {parsed.entries[1].kind = 'comment'; parsed.diagnostics.shift();},
+      parsed => {parsed.diagnostics = [];}]) {
+      const changed = structuredClone(reply); alter(changed.result.parsed);
+      assert.throws(() => verifyGraphAnalysisReply(changed, input));
+    }
   } finally {await client.close();}
 });
 

@@ -30,6 +30,8 @@ const SUFFIXES: Readonly<Record<string, { client: WoWClient; family: WoWClientFa
 };
 
 const INLINE_CONDITION = /\[(AllowLoadGameType|ExcludeLoadGameType|AllowLoadTextLocale|AllowLoad|Bootstrap)(?:\s+([^\]]*))?\]/gi;
+// A heading that starts with one of these names is more likely a directive that lost its colon.
+const FIELD_WITHOUT_COLON = /^##\s*(SavedVariables(?:PerCharacter)?|LoadSavedVariablesFirst|Interface|(?:Title|Notes)(?:-[a-z]{4})?|Author|Version|Dependencies|RequiredDeps|OptionalDeps|LoadOnDemand|LoadWith|LoadManagers|DefaultState|AllowLoad(?:GameType)?|X-[a-z0-9_][a-z0-9_.-]*)(?![a-z0-9_-])/i;
 const LUA_GLOBAL = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const LUA_51_KEYWORDS = new Set([
   'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function',
@@ -168,7 +170,10 @@ export function parseToc(content: string, tocPath: string, options: TocParseOpti
     if (line.startsWith('##')) {
       const match = /^##\s*([Xx]-[A-Za-z0-9_][A-Za-z0-9_.-]*|[A-Za-z_][A-Za-z0-9_-]*)(\s*(?:\[[^\]]+\]\s*)*):(.*)$/.exec(line);
       if (!match) {
-        addDiagnostic('error', 'TOC0001', 'Expected ## Directive: Value', whole);
+        const field = /[:[\]]/.test(line) ? undefined : FIELD_WITHOUT_COLON.exec(line)?.[1] ?? null;
+        // The client ignores a line without a colon, so plain text is a section heading.
+        if (field === null) { kindEntry('comment'); continue; }
+        addDiagnostic('error', 'TOC0001', field === undefined ? 'Expected ## Directive: Value' : `Missing colon after TOC field ${field}`, whole);
         kindEntry('invalid');
         continue;
       }

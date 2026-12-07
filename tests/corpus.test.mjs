@@ -179,7 +179,7 @@ test('opt-in composed corpus resolution excludes non-selected/nested sources and
 
 test('composed resolution keeps unknown availability and original TOC errors visibly failed', () => fixture(root => fixture(config => {
   fs.mkdirSync(path.join(root, 'A'));
-  fs.writeFileSync(path.join(root, 'A', 'A_Vanilla.toc'), '## XML\n## SavedVariables: Known\n## SavedVariables[Bootstrap]: Maybe');
+  fs.writeFileSync(path.join(root, 'A', 'A_Vanilla.toc'), '## Title XML\n## SavedVariables: Known\n## SavedVariables[Bootstrap]: Maybe');
   const profile = path.join(config, 'profile.json');
   fs.writeFileSync(profile, fs.readFileSync('examples/classic-era-resolution-profile.json'));
   const result = inspect(root, '--resolution-profile', profile);
@@ -304,7 +304,7 @@ test('full-parser gate fails explicitly while providers are absent and syntax pa
 }));
 
 test('corpus surfaces parser errors as aggregate codes without exposing source text or paths', () => fixture(root => {
-  fs.writeFileSync(path.join(root, 'private-name.toc'), '## private-missing-colon\n## SavedVariables: DB,,bad-name');
+  fs.writeFileSync(path.join(root, 'private-name.toc'), '## Title private-missing-colon\n## SavedVariables: DB,,bad-name');
   const result = inspect(root);
   assert.equal(result.status, 1);
   assert.deepEqual(result.report.diagnosticsByCode, { TOC0001: 1, TOC0003: 1, TOC0004: 1 });
@@ -339,7 +339,7 @@ test('corpus rejects invalid limits and unknown flags', () => fixture(root => {
 
 test('corpus skips directory links instead of traversing an external tree', () => fixture(root => fixture(outside => {
   fs.writeFileSync(path.join(root, 'A.toc'), '');
-  fs.writeFileSync(path.join(outside, 'outside.toc'), '## invalid');
+  fs.writeFileSync(path.join(outside, 'outside.toc'), '## Title invalid');
   fs.symlinkSync(outside, path.join(root, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
   const result = inspect(root);
   assert.equal(result.status, 1);
@@ -394,7 +394,7 @@ test('invalid or unresolved corpus profiles fail before reading source without e
 
 test('corpus selection profile is opt-in, cannot be repeated, and does not waive parse errors', () => fixture(root => {
   fs.mkdirSync(path.join(root, 'A'));
-  fs.writeFileSync(path.join(root, 'A', 'A.toc'), '## invalid');
+  fs.writeFileSync(path.join(root, 'A', 'A.toc'), '## Title invalid');
   const profile = path.join(root, 'profile.json'); fs.writeFileSync(profile, JSON.stringify(selectionProfile));
   assert.equal(Object.hasOwn(inspect(root).report, 'selection'), false);
   const result = inspect(root, '--selection-profile', profile);

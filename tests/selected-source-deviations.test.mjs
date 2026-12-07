@@ -12,7 +12,7 @@ import {getGraphRequest} from '../scripts/selected-source-context.mjs';
 import {context, memoryHost, simple, slash} from './selected-source-engine-fixtures.mjs';
 
 const sha256 = value => createHash('sha256').update(value).digest('hex');
-const XML = '<Ui xsi:schemaLocation="a b"/>', LUA = 'function f() return ... end', TOC = '## Broken heading\nCore.lua';
+const XML = '<Ui xsi:schemaLocation="a b"/>', LUA = 'function f() return ... end', TOC = '## Title Broken\nCore.lua';
 const LIMIT = 8 * 1024 * 1024;
 const row = (sourcePath, content, cause, diagnostics = 1) => ({sourcePath, sha256: sha256(content), cause, diagnostics});
 const list = (...deviations) => ({schemaVersion: 1, deviations});

@@ -264,7 +264,7 @@ test('unrelated TOC syntax and size failures do not invalidate fully discovered 
   for (const oversized of [false, true]) fixture(root => {
     const toc = path.join(root, 'Seed.toc');
     const filename = path.join(root, 'private-complete.xml');
-    fs.writeFileSync(toc, oversized ? '#'.repeat(100) : '## private-missing-colon\n');
+    fs.writeFileSync(toc, oversized ? '#'.repeat(100) : '## Title private-missing-colon\n');
     fs.writeFileSync(filename, '<r/>');
     const before = digest(filename), tocBefore = digest(toc);
     const result = inspect(root, '--xml-analysis', ...(oversized ? ['--max-file-bytes', '64'] : []));

@@ -12,7 +12,17 @@
 
 Treat codes as stable identifiers, not display strings. Diagnostics messages are English for v0.2 but may be localized by downstream adapters.
 
-Empty lines containing two or more hashes and optional trailing whitespace are comments, not `TOC0001`. Dotted custom names such as `X-Fixture-2.7-Module` are accepted in the `X-` namespace. Nonempty double-hash annotations without valid metadata syntax retain `TOC0001` in the focused corpus fix; malformed/unknown header conditions remain errors and never expose unconditional globals.
+Empty lines containing two or more hashes and optional trailing whitespace are comments, not `TOC0001`. Dotted custom names such as `X-Fixture-2.7-Module` are accepted in the `X-` namespace. Malformed/unknown header conditions remain errors and never expose unconditional globals.
+
+A nonempty `##` line with no colon and no square bracket is a section heading and is returned as a comment, for example `## Core ##`. [A Classic Era client ignored such lines](TOC-SELECTION-CLIENT-PROBE.md#follow-up-lines-without-a-colon-2026-12-07). The line keeps `TOC0001` with the message `Missing colon after TOC field <name>` when it starts with one of these names, because a lost colon silently disables the field:
+
+- `SavedVariables`, `SavedVariablesPerCharacter`, `LoadSavedVariablesFirst`
+- `Interface`, `Title`, `Notes`, `Author`, `Version`, and localized names such as `Title-deDE`
+- `Dependencies`, `RequiredDeps`, `OptionalDeps`
+- `LoadOnDemand`, `LoadWith`, `LoadManagers`, `DefaultState`, `AllowLoad`, `AllowLoadGameType`
+- custom names that start with `X-`
+
+Names are compared without regard to case. A heading such as `## Interface files` is therefore still reported, and a misspelled field such as `## SavedVariable DB` is read as a heading. Neither kind of line produces metadata.
 
 ## v0.3.1 selection issues
 

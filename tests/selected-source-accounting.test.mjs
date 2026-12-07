@@ -226,7 +226,7 @@ test('warnings alone are incomplete, while any error diagnostic still fails the 
   assert.deepEqual(emptyItem.languages.toc.analysisDiagnosticsByCode, {TOC0004: 1}); assert.equal(emptyItem.status, 'incomplete');
   const rejected = await status(files => {files['Demo/Core.lua'] = '_G.Other=2\nlocal = 1';});
   assert.equal(rejected.languages.lua.syntaxRejectedFiles, 1); assert.equal(rejected.status, 'failed');
-  const mixed = await status(files => {toc('## Section ##')(files); files['Demo/Core.lua'] = '_G.Other=2';});
+  const mixed = await status(files => {toc('## Title Section')(files); files['Demo/Core.lua'] = '_G.Other=2';});
   assert.equal(mixed.languages.toc.analysisDiagnosticsByCode.TOC0001, 1); assert.equal(mixed.status, 'failed');
   const xml = await status(files => {files['Demo/Child.xml'] = '<Ui xsi:schemaLocation="x"/>';});
   assert.deepEqual(xml.languages.xml.analysisDiagnosticsByCode, {XML0002: 1}); assert.equal(xml.status, 'failed');

@@ -35,7 +35,7 @@ test('reads multiple SavedVariables directives in order with exact source locati
 test('reports recoverable errors and preserves ambiguous file lines', () => {
   const result = parseToc([
     '## SavedVariables: Alpha, , 2Bad, Alpha',
-    '## MissingColon',
+    '## Title MissingColon',
     ' # not a comment',
     '# valid comment',
     '## OptionalDeps: LibA, LibB',

@@ -102,7 +102,7 @@ function tocCounts(report, changes = {}) {
 
 test('TOC accounting distinguishes clean and malformed syntax verdicts from oversized files', () => {
   for (const kind of ['clean', 'syntax', 'oversized']) fixture(({ write, inspect }) => {
-    const content = kind === 'clean' ? '#' : kind === 'syntax' ? '## private-missing-colon' : '#'.repeat(100);
+    const content = kind === 'clean' ? '#' : kind === 'syntax' ? '## Title private-missing-colon' : '#'.repeat(100);
     const filename = write('private-control.toc', content), before = digest(filename);
     const result = inspect(kind === 'oversized' ? ['--max-file-bytes', '32'] : []);
     assert.equal(result.status, kind === 'clean' ? 0 : 1);

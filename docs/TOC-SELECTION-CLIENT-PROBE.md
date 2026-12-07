@@ -79,9 +79,23 @@ The user supplied chat output from a third self-authored probe on Classic Era ve
 
 On this build, the alternate base was the AddOn root and not the parent of the XML directory, for both Script and Include. The two-candidate loader probe reported its XML-directory markers in the same login, with no root markers. The XML-directory-first order is therefore observed on the same build, but with different references. These are observations of one client build.
 
+### Follow-up: lines without a colon (2026-12-07)
+
+The user ran a fourth self-authored probe on Classic Era version `1.15.9`, build `71313`, interface `11509`. The results are from the second load, after `/reload`. The saved file and the chat output agreed.
+
+| Case | Reported result |
+| --- | --- |
+| Lua entries after `## Core`, `## Core ##` and `## Presets -- needs to be the last ##` | Loaded |
+| Lua file named only in a heading, `## NamedInHeading.lua` | Not loaded |
+| `## SavedVariables <name>` and `## SavedVariablesPerCharacter <name>` | Value not restored |
+| `## Author <text>` and `## X-SdkProbe-NoColon <text>` | No metadata |
+| `SavedVariables`, `SavedVariablesPerCharacter` and an `X-` field with a colon (controls) | Restored or returned |
+
+On this build, none of the tested `##` lines without a colon had an effect, and loading continued after them. Other field names were not tested without a colon. [The parser rule](DIAGNOSTIC-CODES.md) reads such lines as comments unless they start with a known field name.
+
 The generated suffix/heading scenarios above remain a separate probe. Copying them into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
 
 For a reproducible suffix-policy run, record the manifest digest, exact client product/version/build/Interface, game mode, enabled probe folders, emitted markers and any load errors. The unsuffixed control must load; an absent marker alone does not distinguish a precedence rule from a disabled/outdated/erroring AddOn. Multiple markers for one case or a failed control are unresolved evidence. Restart the client between any approved fixture changes so cached TOC discovery cannot be confused with a fresh load. Retain observation and inference separately.
 
-The generator and its outputs are covered by Node integration checks: deterministic manifests/hashes, matching TOC/marker references, expected cases, output refusal and no AddOns writes. Native Lua syntax validation is not available in the current local toolchain; no Lua execution or game-loader conformance is claimed. The corpus parser deliberately retains two TOC0001 errors for the Headings case, making it useful for the remaining comment-policy investigation.
+The generator and its outputs are covered by Node integration checks: deterministic manifests/hashes, matching TOC/marker references, expected cases, output refusal and no AddOns writes. Native Lua syntax validation is not available in the current local toolchain; no Lua execution or game-loader conformance is claimed. The parser reads the two headings in the Headings case as comments.
 

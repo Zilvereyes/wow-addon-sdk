@@ -126,7 +126,7 @@ The 51,501 parser-reference visits, 19 TOC0001 errors, 12 TOC0004 warnings and z
 
 New `adapterDeclarations` and `conditionDescriptors` counters contain aggregate counts only. The checks do not establish condition truth, in-game loader conformance, Lua/XML parsing or resolved global visibility.
 
-The 19 remaining errors concern nonempty human headings. Primary upstream TOCs show this practice in [Skillet](https://github.com/b-morgan/Skillet/blob/master/Skillet.toc) and [MobInfo3](https://github.com/solocommand/MobInfo3/blob/master/MobInfo2.toc). These source examples establish real author usage; they do not independently prove every client loader rule. Broader comment recovery needs a separate explicit policy and regressions preserving malformed-SavedVariables safety. This focused patch does not claim full TOC conformance.
+The 19 remaining errors concern nonempty human headings. Primary upstream TOCs show this practice in [Skillet](https://github.com/b-morgan/Skillet/blob/master/Skillet.toc) and [MobInfo3](https://github.com/solocommand/MobInfo3/blob/master/MobInfo2.toc). These source examples establish real author usage; they do not independently prove every client loader rule. Broader comment recovery needs a separate explicit policy and regressions preserving malformed-SavedVariables safety. This focused patch does not claim full TOC conformance. A later client probe settled the policy: [section headings are comments, and a known field without its colon remains an error](DIAGNOSTIC-CODES.md).
 
 ## Optional v0.3.1 selection profile
 

@@ -52,11 +52,11 @@ test('missing candidates prevent selector invocation and fallback; parser diagno
   const missing=await selectGraphToc(context(),0,loader(f,reads));
   assert.equal(missing.selection,null);assert.equal(missing.traversable,false);assert.equal(missing.selected,null);
   assert.equal(missing.candidates.length,2);assert.deepEqual(reads,['Demo/Demo_Vanilla.toc','Demo/Demo_Mainline.toc']);
-  f.set('Demo/Demo_Vanilla.toc',{content:'## not-a-valid-directive'});
+  f.set('Demo/Demo_Vanilla.toc',{content:'## Title not-a-valid-directive'});
   const rejected=await selectGraphToc(context(),0,loader(f,[]));
   assert.equal(rejected.selection.status,'selected');assert.equal(rejected.traversable,false);
   assert.ok(rejected.selected.parsed.diagnostics.some(d=>d.severity==='error'));
-  f.set('Demo/Demo_Vanilla.toc',{content:'## Title: selected'});f.set('Demo/Demo_Mainline.toc',{content:'## not-a-valid-directive'});
+  f.set('Demo/Demo_Vanilla.toc',{content:'## Title: selected'});f.set('Demo/Demo_Mainline.toc',{content:'## Title not-a-valid-directive'});
   const unselected=await selectGraphToc(context(),0,loader(f,[]));
   assert.equal(unselected.traversable,true);assert.ok(unselected.candidates[1].loaded.parsed.diagnostics.length>0);
 });

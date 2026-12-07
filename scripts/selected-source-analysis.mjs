@@ -94,6 +94,15 @@ function verifyToc(parsed, content, filename) {
     for (let offset = cursor; offset < text.length; offset++) {clean += text[offset]; positions.push(base + offset);}
     return {clean, conditions, positions};
   }
+  const colonFields = new Set(('savedvariables savedvariablespercharacter loadsavedvariablesfirst interface title notes author version dependencies ' +
+    'requireddeps optionaldeps loadondemand loadwith loadmanagers defaultstate allowload allowloadgametype').split(' '));
+  /** The known field that starts a line without a colon, or null for a section heading. */
+  function tocFieldWithoutColon(text) {
+    const rest = text.slice(2).trimStart(), custom = /^x-[a-z0-9_][a-z0-9_.-]*/i.exec(rest);
+    if (custom) return custom[0];
+    const word = /^[a-z0-9_-]*/i.exec(rest)[0], name = word.toLowerCase();
+    return colonFields.has(name) || /^(?:title|notes)-[a-z]{4}$/u.test(name) ? word : null;
+  }
   const saved = [], expectedFiles = [], expectedDirectives = [], diagnostics = [], references = [], seenSaved = new Set();
   const metadataLists = {interfaceVersions: [], dependencies: [], optionalDependencies: [], embeddedLibraries: []}, custom = new Map();
   const unique = (list, value) => {if (!list.includes(value)) list.push(value);};
@@ -129,9 +138,12 @@ function verifyToc(parsed, content, filename) {
     else if (effective.startsWith('##')) {
       const match = /^##\s*([Xx]-[A-Za-z0-9_][A-Za-z0-9_.-]*|[A-Za-z_][A-Za-z0-9_-]*)(\s*(?:\[[^\]]+\]\s*)*):(.*)$/u.exec(effective);
       const header = match ? projection(match[2], index, bom + effective.indexOf(match[1]) + match[1].length) : null;
+      const plain = !match && !['[', ']', ':'].some(character => effective.includes(character));
+      const field = plain ? tocFieldWithoutColon(effective) : null;
+      if (plain && field === null) {assert.equal(entry.kind, 'comment'); continue;}
       if (!match || header.clean.trim()) {
         assert.equal(entry.kind, 'invalid');
-        if (!match) diagnostic('error', 'TOC0001', 'Expected ## Directive: Value', entry.source);
+        if (!match) diagnostic('error', 'TOC0001', field === null ? 'Expected ## Directive: Value' : `Missing colon after TOC field ${field}`, entry.source);
         else {
           const first = header.clean.search(/\S/u), last = header.clean.trimEnd().length - 1;
           diagnostic('error', 'TOC0001', `Unsupported or malformed TOC header annotation: ${header.clean.slice(first).trimEnd()}`,
