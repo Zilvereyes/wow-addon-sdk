@@ -78,6 +78,11 @@ The verdict is again **accepted with known deviations**, with the same deviation
 
 Of the 1,076 bodies, 31 are `<Script>` chunks and 1,045 are handlers. The probe observed the exact owner type and handler for 1,044 handlers. The remaining one is an `OnClick` on a plain `Frame`, a script type that this client does not support there; its context comes from the `Button` form.
 
+The total of 1,076 covers the bodies that the private XML policy finds. A later read-only check of the same selected files qualifies it:
+
+- 337 of the 1,076 are self-closing elements, such as a handler with only a `function` attribute. The provider reports them as empty bodies.
+- 11 handler elements with Lua text are not found and not counted, and the provider still reports these files as complete: eight `OnFinished` and two `OnStop` on animation elements, and one `Onload` with a lowercase `l`. The policy does not list these names. Adding them needs client evidence for their parameters, for the owner types and for how the client treats the different spelling.
+
 The sections below describe earlier runs. Their failed verdicts are unchanged.
 
 <a id="review-sequence"></a>

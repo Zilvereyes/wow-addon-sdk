@@ -53,7 +53,10 @@ The probes covered 71 pairs of owner type and handler. Apart from `OnValueChange
 
 ## Limits
 
+- The probes did not cover animation handlers such as `OnFinished` and `OnStop`, `OnDoubleClick`, or handler names with different letter case.
 - This is evidence from one client build. Other builds, game versions and untested owner types need their own observation.
 - The probe called the handlers itself. It shows the locals of the compiled body, not when the client calls a handler or which values it passes.
 - `debuglocals` was given six values after `self`. A handler with more parameters than that would not be fully described.
 - The SDK has no built-in handler table. These contexts remain explicit caller input, and nothing here adds a default or a generic fallback.
+
+[Authored tests](../tests/xml-handler-contexts.test.mjs) run the documented contexts through XML analysis, Lua analysis and resolution. They also check that this table and the tested contexts are the same. They show that the SDK honors the contexts, not that another client supplies them.
