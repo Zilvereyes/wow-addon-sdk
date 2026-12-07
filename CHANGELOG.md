@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Owner-specific inline handler contexts (issue #11 A–D; private tooling, SDK packages unchanged)
+
+- Add the optional field `owner` to a handler row in the private inline Lua profile. A row for the exact owner element is used before a row without `owner`. Without either, the body is still skipped and reported as missing context. Profiles without the field keep their behavior and normalized shape.
+
 ### Selected-source acceptance with known deviations (issue #11 A–E; private tooling, SDK packages unchanged)
 
 - Add `scripts/accept-selected-addon-sources.mjs`. It performs one full selected-source run and compares every remaining error with an exact private list of known deviations. Only `TOC0001`, `LUA0002`, `XML0002` and a TOC above the 8 MiB read limit can be listed, each bound to path, SHA-256, cause and diagnostic count. The run's own status, counters and limits are unchanged.

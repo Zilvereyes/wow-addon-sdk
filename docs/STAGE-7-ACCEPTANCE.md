@@ -81,7 +81,21 @@ Of the 1,076 bodies, 31 are `<Script>` chunks and 1,045 are handlers. The probe 
 The total of 1,076 covers the bodies that the private XML policy finds. A later read-only check of the same selected files qualifies it:
 
 - 337 of the 1,076 are self-closing elements, such as a handler with only a `function` attribute. The provider reports them as empty bodies.
-- 11 handler elements with Lua text are not found and not counted, and the provider still reports these files as complete: eight `OnFinished` and two `OnStop` on animation elements, and one `Onload` with a lowercase `l`. The policy does not list these names. Adding them needs client evidence for their parameters, for the owner types and for how the client treats the different spelling.
+- 11 handler elements with Lua text are not found and not counted, and the provider still reports these files as complete: eight `OnFinished` and two `OnStop` on animation elements, and one `Onload` with a lowercase `l`. The policy used here does not list these names. The next run includes them.
+
+### Repeat with owner-specific contexts — 2026-12-07
+
+[A third client probe](HANDLER-CONTEXT-CLIENT-PROBE.md#owner-types) on build 71313 showed the parameters of the 11 missed handlers. `OnFinished` has different parameters on `AnimationGroup` and `Alpha`, so the private inline profile can now name the owner element of a handler. The full run was repeated at `742fe661ee5812ff968af381c79cfad2b148aa0c`. The XML policy also lists `AnimationGroup`, `Alpha`, `OnFinished`, `OnStop` and `Onload`, and the inline profile has the matching contexts. The list of known deviations was unchanged.
+
+The verdict is again **accepted with known deviations**, with the same deviations, and the run's own status is still `failed`. It took 415.9 s. Compared with the previous repeat, only these results differ, apart from the matching API call and range-mapping counts:
+
+| Item | Previous repeat | This run |
+| --- | ---: | ---: |
+| Inline Lua bodies analyzed | 1,076 of 1,076 | 1,087 of 1,087 |
+| Inline Lua lexically complete | 1,050 | 1,061 |
+| Source occurrences in the graph | 6,069 | 6,080 |
+
+A read-only check with this XML policy found no other handler body in the selected files. The 337 self-closing elements and the `OnClick` on a plain `Frame` described above are still included in the total.
 
 The sections below describe earlier runs. Their failed verdicts are unchanged.
 
