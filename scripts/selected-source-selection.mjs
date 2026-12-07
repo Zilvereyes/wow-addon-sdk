@@ -66,6 +66,8 @@ export async function openGraphReference(context,reference,loadTarget){
   const addon=normalizeGraphPath(reference.addonDirectory,[],{allowDirectory:true,maximumUnits});
   if(addon.status!=='ready')return opened;
   const alternate=normalizeGraphPath(expansion.expandedTarget,addon.components,{maximumUnits});
+  // The second lookup was required but could not be checked, so its target is not known to be missing.
+  if(alternate.status==='budget')return{...opened,value:{status:'budget'}};
   if(alternate.status!=='ready')return opened;
   const alternatePath=alternate.components.join('/');
   if(alternatePath===targetPath)return opened;

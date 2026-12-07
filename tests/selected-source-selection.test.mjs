@@ -206,3 +206,12 @@ test('AddOn-root fallback runs only for XML references whose XML-directory targe
   const escape=await run('addon-root',{},{targetValue:'../../Out.lua'});
   assert.equal(escape.gate.value.status,'missing');assert.deepEqual(escape.lookups,['Demo/Out.lua'],'the root base would leave the AddOns root');
 });
+
+test('an over-budget AddOn-root path is a budget outcome, not a missing target',async()=>{
+  const ctx=context(p=>{p.profile.pathPolicy.xmlReferenceFallback='addon-root';p.profile.limits={pathUnits:24};}),lookups=[];
+  const source={file:'Lib/View.xml',range:{start:{line:0,column:0},end:{line:0,column:1}}};
+  const gate=await openGraphReference(ctx,{sourcePath:source.file,source,conditions:[],kind:'script',targetValue:'Code.lua',
+    addonDirectory:'Longer_AddOn_Directory'},async path=>{lookups.push(path);return{status:'missing'};});
+  assert.equal(gate.status,'opened');assert.equal(gate.value.status,'budget');
+  assert.equal(gate.addonRootFallback,false);assert.deepEqual(lookups,['Lib/Code.lua']);
+});
