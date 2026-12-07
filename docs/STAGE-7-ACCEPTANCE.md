@@ -22,6 +22,15 @@ The [approved rule](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuec
 
 [The acceptance command](LOCAL-CORPUS-TESTING.md#acceptance-with-known-deviations) applies this rule to one full invocation. A verdict covers only the recorded commit, profiles and installation. It does not establish client conformance or close the other items in issue #11.
 
+### All-parser requirement
+
+Issue #11 asks for `--require-all-parsers` to pass on the intended local corpus. That flag belongs to the inventory runner, which does not follow load references and therefore always fails it. The user approved this replacement on 2026-12-07:
+
+- The requirement is met when one full run of the acceptance command is accepted. That run uses the TOC, Lua and XML parsers, inline Lua analysis, load references and global resolution on the selected sources.
+- The verdict is still `accepted-with-known-deviations`, never `passed`.
+- `--require-all-parsers` is unchanged and still fails, and `fullParsing` stays `false` in both runners.
+- The CI, API, architecture and distribution checks in the same item must pass separately.
+
 ## Accepted run — 2026-12-07
 
 Verdict: **accepted with known deviations**. The run's own status is `failed`, as the acceptance rule requires.
