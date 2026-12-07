@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Selected-source Include policy (issue #11 B; private tooling, SDK packages unchanged)
+
+- Add the optional graph-profile field `pathPolicy.includeTargets`. With `'xml-and-lua'`, an XML Include may target a Lua file, which is analyzed like a Script target. Omitting the field, or setting `'xml'`, keeps the previous behavior and normalized profile shape.
+
 ### Selected-source discovery skips version-control directories (issue #11 A–D; SDK packages unchanged)
 
 - Broad discovery no longer lists `.git`, `.svn` or `.hg` directories and reports their count as `discovery.excludedVcsDirectories`. Explicit references into them still resolve, with per-language `explicitlyReferencedOutsideDiscoveryFiles` preserving the completed-discovery accounting equation. Version-control churn during a run no longer makes discovery incomplete.

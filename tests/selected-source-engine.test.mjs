@@ -296,3 +296,28 @@ test('explicit references into a version-control directory are still resolved an
   assert.ok(trace.occurrences.some(row => slash(row.sourcePath) === 'Demo/.git/Inside.lua'));
   assert.equal(trace.discovery.found.lua, 3);
 });
+
+test('a Lua file reached through Include is analyzed in order like the same Script target', async () => {
+  async function run(element, policy) {
+    const files = simple();
+    files['Demo/Demo_Vanilla.toc'] = 'View.xml\nCore.lua';
+    files['Demo/View.xml'] = `<Ui><${element} file="First.lua"/><Include file="Child.xml"/></Ui>`;
+    files['Demo/First.lua'] = 'First=1';
+    const fixture = memoryHost(files);
+    const trace = await traceSelectedSources(context(input => {
+      if (policy) input.profile.pathPolicy.includeTargets = policy;
+    }), fixture.host);
+    assert.equal(fixture.closes, 1);
+    return {trace, reads: fixture.reads, order: trace.occurrences.map(row => [row.kind, slash(row.sourcePath)])};
+  }
+  const script = await run('Script'), include = await run('Include', 'xml-and-lua');
+  assert.deepEqual(include.order, script.order);
+  assert.deepEqual(include.reads, script.reads);
+  assert.deepEqual(include.trace.issues, []);
+  assert.equal(include.trace.groups[0].graphComplete, true);
+  assert.equal(include.trace.groups[0].resolutionEligible, true);
+  const strict = await run('Include');
+  assert.ok(!strict.reads.includes('Demo/First.lua'));
+  assert.deepEqual(strict.trace.issues.map(issue => issue.code), ['SGRAPH0002']);
+  assert.equal(strict.trace.groups[0].resolutionEligible, false);
+});

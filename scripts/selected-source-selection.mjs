@@ -55,7 +55,8 @@ export async function openGraphReference(context,reference,loadTarget){
   const targetPath=target.components.join('/');
   const name=fold(target.components.at(-1));
   const eligible=reference.kind==='toc'?(name.endsWith('.lua')||name.endsWith('.xml')):
-    reference.kind==='include'?name.endsWith('.xml'):reference.kind==='script'&&name.endsWith('.lua');
+    reference.kind==='include'?name.endsWith('.xml')||(request.profile.pathPolicy.includeTargets==='xml-and-lua'&&name.endsWith('.lua')):
+      reference.kind==='script'&&name.endsWith('.lua');
   if(!eligible)return{status:'unsupported',evaluation,expandedTarget:expansion.expandedTarget};
   const value=await loadTarget(targetPath,reference.conditions,evaluation);
   return{status:'opened',evaluation,expandedTarget:expansion.expandedTarget,targetPath,value};
