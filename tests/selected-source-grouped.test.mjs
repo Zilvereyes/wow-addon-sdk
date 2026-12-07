@@ -817,3 +817,25 @@ test('merge rejects a later aggregate that adds a fixed-shape key the first one 
   different.languages.lua.analysisDiagnosticsByCode.PrivateName = 1;
   assert.throws(() => mergeAggregates([different]), {code: 'grouped-receipt'});
 });
+
+test('a warnings-only group resumes only while its sources are unchanged and an error group always repeats', () => temporary(async base => {
+  const {root, receipts} = emptyInstallation(base);
+  for (const [name, lua] of [['Warned', '_G.Other=1\n'], ['Broken', 'local = 1\n']]) {
+    fs.mkdirSync(path.join(root, name));
+    fs.writeFileSync(path.join(root, name, `${name}_Vanilla.toc`), 'Core.lua\n');
+    fs.writeFileSync(path.join(root, name, 'Core.lua'), lua);
+  }
+  const args = [root, ...profileArgs(profiles(base, ['Warned', 'Broken'])), '--receipt-directory', receipts, '--runtime-id', 'authored-release'];
+  const call = () => {
+    const result = execute(grouped, args);
+    assert.equal(result.status, 1); assert.equal(result.stderr, '');
+    return JSON.parse(result.stdout);
+  };
+  const first = call();
+  assert.deepEqual(first.groups, {total: 2, completed: 2, threw: 0, resumed: 0, passed: 0, incomplete: 1, faulted: 1});
+  assert.equal(first.status, 'failed');
+  const again = call();
+  assert.equal(again.groups.resumed, 1); assert.deepEqual(again.aggregate, first.aggregate);
+  fs.writeFileSync(path.join(root, 'Warned', 'Core.lua'), '_G.Other=2\n');
+  assert.equal(call().groups.resumed, 0);
+}));

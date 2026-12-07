@@ -108,7 +108,11 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
   budget.check();
   // Reserve the complete fixed wire shape before retaining any aggregate output.
   const aggregate = budget.copy(createSelectedSourceCounts()), {selection, graph, inlineLua, resolution} = aggregate;
-  let diagnosticCount = 0;
+  let diagnosticCount = 0, errorCount = 0;
+  const weigh = row => {
+    invariant(['error', 'warning', 'info'].includes(row.severity));
+    diagnosticCount++; if (row.severity === 'error') errorCount++;
+  };
   const add = (target, key, value = 1) => {
     budget.check(); invariant(integer(value) && Object.hasOwn(target, key) && integer(target[key]) && Number.isSafeInteger(target[key] + value));
     target[key] += value;
@@ -119,7 +123,7 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
     add(target, code);
   };
   const diagnostics = (target, analysis) => visitDiagnostics(analysis, row => {
-    histogram(target, row.code, DIAGNOSTICS); diagnosticCount++;
+    histogram(target, row.code, DIAGNOSTICS); weigh(row);
   });
   const matching = file => file?.valid === true && file.fingerprint !== null && file.integrity.matching > 0 &&
     file.integrity.changed === 0 && file.integrity.verificationFailures === 0;
@@ -235,7 +239,7 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
     add(resolution.availability, row.evaluation.availability);
   }
   for (const issue of composition.resolved.issues) histogram(resolution.issuesByCode, issue.code, RESOLUTION_CODES);
-  for (const diagnostic of composition.resolved.diagnostics) {budget.check(); invariant(DIAGNOSTICS.has(diagnostic.code)); diagnosticCount++;}
+  for (const diagnostic of composition.resolved.diagnostics) {budget.check(); invariant(DIAGNOSTICS.has(diagnostic.code)); weigh(diagnostic);}
   for (const issue of trace.issues) histogram(aggregate.issuesByCode, issue.code, GRAPH_CODES);
   for (const issue of composition.issues) histogram(aggregate.issuesByCode, issue.code, GRAPH_CODES);
   invariant(selection.requestedGroups === selection.selected + selection.noMatch + selection.unresolved + selection.ambiguous + selection.invalid + selection.notInvoked);
@@ -265,7 +269,8 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
     return row.readFailures + row.workerFailures + row.backendFailures + row.invariantFailures + row.resourceRejected + row.encodingRejected > 0;
   });
   const faults = trace.fatal !== null || fileFailures || Object.keys(aggregate.issuesByCode).some(code => code !== 'SGRAPH0008') ||
-    Object.keys(resolution.issuesByCode).length > 0 || diagnosticCount > 0;
-  aggregate.status = faults ? 'failed' : aggregate.completeUnderPolicy ? 'passed' : 'incomplete';
+    Object.keys(resolution.issuesByCode).length > 0 || errorCount > 0;
+  // Warnings never fail a run, and a run with any diagnostic never passes.
+  aggregate.status = faults ? 'failed' : aggregate.completeUnderPolicy && diagnosticCount === 0 ? 'passed' : 'incomplete';
   budget.check(); return aggregate;
 }
