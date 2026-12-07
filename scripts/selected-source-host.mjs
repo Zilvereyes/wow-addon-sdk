@@ -20,7 +20,7 @@ export async function createSelectedSourceHost(root, context, {now = () => perfo
   const host = {
     listDirectory: files.listDirectory, verifyDirectory: files.verifyDirectory,
     readSource: files.readSource, verifySource: files.verifySource,
-    releaseHandoff: files.releaseHandoff,
+    releaseHandoff: files.releaseHandoff, inspectOversizedToc: files.inspectOversizedToc,
     analyze: request => analyzer.analyze(request, budget.remaining()),
     nowMilliseconds: now,
     nativeFailures,

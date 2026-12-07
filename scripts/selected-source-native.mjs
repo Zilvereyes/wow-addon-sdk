@@ -28,6 +28,7 @@ const fold=value=>value.replace(/[A-Z]/gu,c=>c.toLowerCase());
 const identity=s=>[s.dev,s.ino,s.isDirectory(),s.isFile()].map(String).join(':');
 const stamp=s=>[identity(s),s.size,s.mtimeNs,s.ctimeNs].map(String).join(':');
 const hash=value=>createHash('sha256').update(value).digest('hex');
+const OVERSIZED_TOC_BYTES=64*1024*1024;
 
 /** Injection options are trusted programmatic ports. Failure observations contain fixed labels only. */
 export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>performance.now(),inspectorFactory=process.platform==='win32'?createWindowsPathInspector:null,budget=null,transientHandoffs=false,onFailure}={}){
@@ -238,9 +239,9 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
     const recentRoot=await rootCheck();
     for(const key of visited)await verifyCached(key,key===''?recentRoot:undefined);
   }
-  async function read(sourcePath,maximumBytes,track=false){
+  async function read(sourcePath,maximumBytes,track=false,oversizedToc=false){
     const extension=path.extname(sourcePath).toLowerCase();
-    const cap=extension==='.toc'?8*1024*1024:extension==='.xml'?4*1024*1024:
+    const cap=extension==='.toc'?(oversizedToc?OVERSIZED_TOC_BYTES:8*1024*1024):oversizedToc?0:extension==='.xml'?4*1024*1024:
       extension==='.lua'?(request.luaInputProfile==='corpus-files'?128:4)*1024*1024:0;
     if(!Number.isSafeInteger(maximumBytes)||maximumBytes<1||maximumBytes>cap)fail('input');
     if(invalidSources.has(sourcePath))fail('changed','source-invalidated',{kind:'source',key:sourcePath});
@@ -358,6 +359,11 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
       }
       finally{releaseSince(initialRecords,initialUnits);} // A boolean verification never hands off its temporary buffer/fingerprint.
     },'verifySource'),
+    // Identity only, for a TOC that readSource rejected by size. Same containment, link and change checks; no bytes leave.
+    inspectOversizedToc:sourcePath=>exclusive(async()=>{
+      const {bytes,fingerprint}=await read(sourcePath,OVERSIZED_TOC_BYTES,false,true);
+      return{byteLength:bytes.length,sha256:hash(bytes),fingerprint};
+    }),
     ...(handoffs?{releaseHandoff}:{}),
     metrics:()=>({directoryEntries:entriesSeen,chargedReadBytes,consumedReadBytes,retainedRecords:records,retainedStringUnits:stringUnits}),
     async close(){closed=true;await inspector?.close();},
