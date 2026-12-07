@@ -45,7 +45,7 @@ The user supplied output from a local Classic Era client run. The reported clien
 | TOC family variable | Loaded |
 | TOC game variable | Loaded |
 
-Every XML case in this fixture has a file at both path bases. The results therefore show which candidate wins when both exist. They do not show whether the client tries the AddOn root when the XML-directory target is missing; the follow-up below tests that.
+Every XML case in this fixture has a file at both path bases. The results therefore show which candidate wins when both exist. They do not show what the client does when the XML-directory target is missing. The follow-up below records one such Script that loaded, without identifying the lookup rule behind it.
 
 This is user-reported runtime evidence for those cases on that build. It supports the observed directory-relative XML-reference behavior and successful family/game-variable expansion in TOC entries. It does not establish a general suffix-precedence or fallback policy, nor explain why a particular negative marker failed. The complete loader-probe AddOn source, ready-manifest digest, enabled-case list and a raw unfiltered log were not attached to this result, so the observation is not independently reproducible from the public record alone. No private client paths, installed AddOn sources or unrelated chat output are retained here.
 
