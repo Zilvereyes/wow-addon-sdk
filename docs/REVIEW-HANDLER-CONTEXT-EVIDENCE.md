@@ -1,5 +1,7 @@
 # Remaining handler-context evidence — 2026-11-17
 
+> Later evidence: [a probe on Classic Era build 71313](HANDLER-CONTEXT-CLIENT-PROBE.md) observed the handlers used by the current selection and corrects three of the historical candidates. The text below is the earlier comparison.
+
 Baseline: PR #29 /07b79a8, runtime ab36b28. This static comparison **does not select new contexts or extend installed parsing coverage**. [The actual partial run](REVIEW-INLINE-LUA-CORPUS.md) remains654inline verdicts/mappings,685missing-context skips and14incomplete lexical bodies, exit1/incomplete. Seven selected handler kinds remain explicit caller assumptions;25kinds remain deferred. No user-authored JSON is required.
 
 ## Sources and what they prove
