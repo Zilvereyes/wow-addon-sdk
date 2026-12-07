@@ -51,6 +51,8 @@ export interface SelectedSourceGraphRequest {
     readonly chunkContext: { readonly kind: 'chunk' };
     readonly handlers: readonly {
       readonly element: { readonly namespaceUri: string | null; readonly localName: string };
+      /** Optional owner element. An exact owner row wins over a row without one. */
+      readonly owner?: { readonly namespaceUri: string | null; readonly localName: string };
       readonly context: Extract<LuaAnalysisContext, { kind: 'function-body' }>;
     }[];
   };

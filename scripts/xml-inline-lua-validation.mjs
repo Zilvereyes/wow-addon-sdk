@@ -38,15 +38,20 @@ export function validateXmlInlineProfile(input) {
     return { kind, parameters: snapshot, variadic };
   }
   const chunkContext = context(own(input, 'chunkContext'), 'chunk'), seen = new Set();
-  const handlers = array(own(input, 'handlers'), 128).map(row => {
-    const supplied = own(row, 'element'), localName = text(own(supplied, 'localName'));
+  function selector(supplied) {
+    const localName = text(own(supplied, 'localName'));
     assert.ok(localName.length > 0 && !localName.includes(':'));
     const suppliedUri = own(supplied, 'namespaceUri');
     const namespaceUri = suppliedUri === null ? null : text(suppliedUri);
     assert.ok(namespaceUri === null || namespaceUri.length > 0);
-    const element = { namespaceUri, localName }, identity = selectorIdentity(element);
+    return { namespaceUri, localName };
+  }
+  const handlers = array(own(input, 'handlers'), 128).map(row => {
+    const element = selector(own(row, 'element'));
+    const owner = Object.hasOwn(row, 'owner') ? { owner: selector(row.owner) } : {};
+    const identity = JSON.stringify([selectorIdentity(element), owner.owner ? selectorIdentity(owner.owner) : null]);
     assert.equal(seen.has(identity), false); seen.add(identity);
-    return { element, context: context(own(row, 'context'), 'function-body') };
+    return { element, ...owner, context: context(own(row, 'context'), 'function-body') };
   });
   return { schemaVersion: 1, chunkContext, handlers };
 }
@@ -174,10 +179,16 @@ function verifyMapping(mapping, body, queries, content, filename, raw = lines(co
   return parts;
 }
 
+const matches = (selector, element) => selector.namespaceUri === element.name.namespaceUri && selector.localName === element.name.localName;
+
+/** A row for the exact owner type wins over a row without an owner. No other owner's row is ever used. */
 function bodyContext(script, syntax, profile) {
   if (script.kind === 'chunk') return profile.chunkContext;
   const element = syntax.elements[script.elementIndex]; assert.ok(element);
-  return profile.handlers.find(row => row.element.namespaceUri === element.name.namespaceUri && row.element.localName === element.name.localName)?.context ?? null;
+  // The provider accepts a handler only inside a container whose parent is the owning frame element.
+  const owner = syntax.elements[syntax.elements[element.parentIndex]?.parentIndex]; assert.ok(owner);
+  const rows = profile.handlers.filter(row => matches(row.element, element));
+  return (rows.find(row => row.owner && matches(row.owner, owner)) ?? rows.find(row => !row.owner))?.context ?? null;
 }
 
 export function composeXmlInlineLua(content, filename, syntax, provider, options, analyzeLua, mapXmlValueRanges) {

@@ -56,8 +56,10 @@ export function prepareGraphContext(input){
     const suppliedInline=own(input,'inlineProfile'),rawChunk=own(suppliedInline,'chunkContext');
     const inlineProfile={schemaVersion:own(suppliedInline,'schemaVersion'),chunkContext:{kind:text(own(rawChunk,'kind'))},
       handlers:cells(own(suppliedInline,'handlers'),128).map(row=>{
-        const element=own(row,'element'),uri=own(element,'namespaceUri'),context=own(row,'context');
-        return{element:{namespaceUri:uri===null?null:text(uri),localName:text(own(element,'localName'))},
+        const selector=value=>{const uri=own(value,'namespaceUri');
+          return{namespaceUri:uri===null?null:text(uri),localName:text(own(value,'localName'))};};
+        const element=selector(own(row,'element')),context=own(row,'context');
+        return{element,...(Object.hasOwn(row,'owner')?{owner:selector(own(row,'owner'))}:{}),
           context:{kind:text(own(context,'kind')),parameters:cells(own(context,'parameters'),128).map(text),
             variadic:own(context,'variadic')}};
       })};
