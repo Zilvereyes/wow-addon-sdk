@@ -58,9 +58,25 @@ A separate read-only check earlier that day found that all 21 XML files use the 
 Coverage limits that remain:
 
 - 92 groups entered the resolver and 20 were blocked.
-- 540 of 1,076 inline Lua bodies have no declared context and were not analyzed.
+- 540 of 1,076 inline Lua bodies have no declared context and were not analyzed. The repeat below analyzes them.
 - 3,231 of 4,593 declarations have unknown availability.
 - Warnings: `LUA0004` 5,886 in Lua files and 23 in inline Lua, `TOC0004` 10, `TOC0002` 6, `XUI0004` 1.
+
+### Repeat with observed handler contexts — 2026-12-07
+
+[A client probe](HANDLER-CONTEXT-CLIENT-PROBE.md) on build 71313 showed the parameters of the 24 handler kinds in this selection that were missing from the private inline profile. The full run was repeated on `main` at `9262adb90a5384d0d2886ea231e45d9e01655759` with those contexts added. The other profiles and the list of known deviations were unchanged, and all file, group and reference counts were the same.
+
+The verdict is again **accepted with known deviations**, with the same deviations. The run took 513.5 s; two single timings on a machine in use are not a performance comparison. Apart from the matching API call and range-mapping counts, only these results differ:
+
+| Item | Accepted run | Repeat |
+| --- | ---: | ---: |
+| Inline Lua bodies analyzed | 536 of 1,076 | 1,076 of 1,076 |
+| Inline Lua syntax rejected | 0 | 0 |
+| Inline Lua lexically incomplete | 10 | 26 |
+| Inline `LUA0004` warnings | 23 | 43 |
+| Declarations with unknown availability | 3,231 of 4,593 | 3,234 of 4,596 |
+
+Of the 1,076 bodies, 31 are `<Script>` chunks and 1,045 are handlers. The probe observed the exact owner type and handler for 1,044 handlers. The remaining one is an `OnClick` on a plain `Frame`, a script type that this client does not support there; its context comes from the `Button` form.
 
 The sections below describe earlier runs. Their failed verdicts are unchanged.
 
