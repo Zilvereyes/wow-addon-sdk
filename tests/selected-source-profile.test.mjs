@@ -86,3 +86,14 @@ test('explicit tokens expand exactly once in whole/embedded positions and never 
   assert.equal(expandGraphTarget('[A]',longer,9).status,'budget','expanded length is charged before appending');
   assert.equal(expandGraphTarget('/[Branch]/a.lua',tokens).status,'blocked','root syntax is rejected before expansion');
 });
+
+test('Include targets are an explicit optional policy and the default profile shape is unchanged',()=>{
+  assert.equal(Object.hasOwn(validateGraphProfile(profile()).profile.pathPolicy,'includeTargets'),false);
+  for(const value of ['xml','xml-and-lua']){
+    const input=profile();input.pathPolicy.includeTargets=value;
+    assert.equal(validateGraphProfile(input).profile.pathPolicy.includeTargets,value);
+  }
+  for(const value of ['lua','XML-AND-LUA','',null,undefined,true,['xml-and-lua']]){
+    const input=profile();input.pathPolicy.includeTargets=value;invalid(input);
+  }
+});
