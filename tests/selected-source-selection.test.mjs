@@ -170,3 +170,48 @@ test('Include reaches Lua targets only under the explicit xml-and-lua policy',as
     assert.deepEqual(opened,lua==='opened'?['Demo/Child.xml','Demo/Code.LUA','Demo/Code.lua']:['Demo/Child.xml','Demo/Code.lua']);
   }
 });
+
+test('AddOn-root fallback runs only for XML references whose XML-directory target is missing',async()=>{
+  const source={file:'Demo/Deep/Er/View.xml',range:{start:{line:0,column:0},end:{line:0,column:1}}};
+  const base={sourcePath:source.file,source,conditions:[],kind:'script',targetValue:'Lib/Code.lua',addonDirectory:'Demo'};
+  const run=async(policy,results,change={})=>{
+    const ctx=context(p=>{if(policy!==undefined)p.profile.pathPolicy.xmlReferenceFallback=policy;}),lookups=[];
+    const gate=await openGraphReference(ctx,{...base,...change},async path=>{lookups.push(path);return results[path]??{status:'missing'};});
+    return{gate,lookups};
+  };
+  const first='Demo/Deep/Er/Lib/Code.lua',root='Demo/Lib/Code.lua',ready=sourcePath=>({status:'ready',sourcePath});
+  for(const policy of [undefined,'none']){
+    const {gate,lookups}=await run(policy,{[root]:ready(root)});
+    assert.equal(gate.value.status,'missing');assert.equal(gate.addonRootFallback,false);assert.deepEqual(lookups,[first]);
+  }
+  const both=await run('addon-root',{[first]:ready(first),[root]:ready(root)});
+  assert.equal(both.gate.value.sourcePath,first);assert.equal(both.gate.addonRootFallback,false);assert.deepEqual(both.lookups,[first]);
+  const fallback=await run('addon-root',{[root]:ready(root)});
+  assert.equal(fallback.gate.value.sourcePath,root);assert.equal(fallback.gate.targetPath,root);
+  assert.equal(fallback.gate.addonRootFallback,true);assert.deepEqual(fallback.lookups,[first,root]);
+  const parent=await run('addon-root',{'Demo/Deep/Lib/Code.lua':ready('Demo/Deep/Lib/Code.lua')});
+  assert.equal(parent.gate.value.status,'missing');assert.deepEqual(parent.lookups,[first,root]);
+  for(const status of ['ambiguous','blocked','unsupported','budget']){
+    const stopped=await run('addon-root',{[first]:{status},[root]:ready(root)});
+    assert.equal(stopped.gate.value.status,status);assert.deepEqual(stopped.lookups,[first],status);
+  }
+  const failed=await run('addon-root',{[first]:{status:'blocked',error:'read'},[root]:ready(root)});
+  assert.equal(failed.gate.value.error,'read');assert.deepEqual(failed.lookups,[first]);
+  const unclear=await run('addon-root',{[root]:{status:'ambiguous'}});
+  assert.equal(unclear.gate.value.status,'ambiguous');assert.equal(unclear.gate.addonRootFallback,false);
+  const toc=await run('addon-root',{[root]:ready(root)},{kind:'toc'});
+  assert.equal(toc.gate.value.status,'missing');assert.deepEqual(toc.lookups,[first]);
+  const include=await run('addon-root',{'Demo/Lib/Part.xml':ready('Demo/Lib/Part.xml')},{kind:'include',targetValue:'Lib/Part.xml'});
+  assert.equal(include.gate.addonRootFallback,true);
+  const escape=await run('addon-root',{},{targetValue:'../../Out.lua'});
+  assert.equal(escape.gate.value.status,'missing');assert.deepEqual(escape.lookups,['Demo/Out.lua'],'the root base would leave the AddOns root');
+});
+
+test('an over-budget AddOn-root path is a budget outcome, not a missing target',async()=>{
+  const ctx=context(p=>{p.profile.pathPolicy.xmlReferenceFallback='addon-root';p.profile.limits={pathUnits:24};}),lookups=[];
+  const source={file:'Lib/View.xml',range:{start:{line:0,column:0},end:{line:0,column:1}}};
+  const gate=await openGraphReference(ctx,{sourcePath:source.file,source,conditions:[],kind:'script',targetValue:'Code.lua',
+    addonDirectory:'Longer_AddOn_Directory'},async path=>{lookups.push(path);return{status:'missing'};});
+  assert.equal(gate.status,'opened');assert.equal(gate.value.status,'budget');
+  assert.equal(gate.addonRootFallback,false);assert.deepEqual(lookups,['Lib/Code.lua']);
+});

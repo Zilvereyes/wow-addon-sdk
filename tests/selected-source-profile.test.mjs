@@ -97,3 +97,14 @@ test('Include targets are an explicit optional policy and the default profile sh
     const input=profile();input.pathPolicy.includeTargets=value;invalid(input);
   }
 });
+
+test('XML reference fallback is an explicit optional policy and the default profile shape is unchanged',()=>{
+  assert.equal(Object.hasOwn(validateGraphProfile(profile()).profile.pathPolicy,'xmlReferenceFallback'),false);
+  for(const value of ['none','addon-root']){
+    const input=profile();input.pathPolicy.xmlReferenceFallback=value;
+    assert.equal(validateGraphProfile(input).profile.pathPolicy.xmlReferenceFallback,value);
+  }
+  for(const value of ['parent','addons-root','Addon-Root','',null,undefined,true,['addon-root']]){
+    const input=profile();input.pathPolicy.xmlReferenceFallback=value;invalid(input);
+  }
+});

@@ -413,10 +413,10 @@ export async function traceSelectedSources(context, host, {keepXmlSyntax = true,
         const row = retain({referenceId: trace.references.length, parentOccurrenceId: owner.occurrenceId, source: event.source,
           constructSource: event.constructSource, analysisId: owner.analysisId, tocFileEntryIndex: event.kind === 'toc' ? event.index : null,
           providerReferenceIndex: event.kind === 'toc' ? null : event.index, rawTarget, targetValue: event.target, expandedTarget: null,
-          guard: 'unknown', status: 'blocked', targetSourcePath: null, cycleAncestorOccurrenceId: null});
+          guard: 'unknown', status: 'blocked', targetSourcePath: null, addonRootFallback: false, cycleAncestorOccurrenceId: null});
         reserve(0, 64); // Bounded final enum labels; target/expanded strings are charged separately.
         const gate = await openGraphReference(context, {sourcePath: owner.sourcePath, source: event.source, targetValue: event.target,
-          conditions, kind: event.kind}, async target => {
+          conditions, kind: event.kind, addonDirectory: request.profile.addons[group.index].directory}, async target => {
             try {return await lookup(target, group);} catch (error) {return {status: 'blocked', error: classify(error)};}
           });
         const guard = retain({referenceId: row.referenceId, evaluation: gate.evaluation});
@@ -435,6 +435,7 @@ export async function traceSelectedSources(context, host, {keepXmlSyntax = true,
           continue;
         }
         const sourcePath = gate.value.sourcePath; reserve(0, sourcePath.length); row.targetSourcePath = sourcePath;
+        row.addonRootFallback = gate.addonRootFallback;
         if (active.has(sourcePath)) {
           row.status = 'cycle'; row.cycleAncestorOccurrenceId = active.get(sourcePath);
           group.graphComplete = false; group.analysisComplete = false; problem('SGRAPH0004', group, [event.source], owner.occurrenceId); continue;

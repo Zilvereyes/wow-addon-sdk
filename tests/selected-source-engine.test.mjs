@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {traceSelectedSources} from '../scripts/selected-source-engine.mjs';
 import {createGraphBudget, bindGraphHostBudget} from '../scripts/selected-source-budget.mjs';
 import {emptyGraphCalls} from '../scripts/selected-source-analysis.mjs';
+import {composeGraphResolution} from '../scripts/selected-source-resolution.mjs';
+import {buildSelectedSourceAggregate} from '../scripts/selected-source-accounting.mjs';
 import {context, memoryHost, simple, slash} from './selected-source-engine-fixtures.mjs';
 
 test('shared graph budget denies before allocation and rolls back rejected owned copies', () => {
@@ -320,4 +322,33 @@ test('a Lua file reached through Include is analyzed in order like the same Scri
   assert.ok(!strict.reads.includes('Demo/First.lua'));
   assert.deepEqual(strict.trace.issues.map(issue => issue.code), ['SGRAPH0002']);
   assert.equal(strict.trace.groups[0].resolutionEligible, false);
+});
+
+test('AddOn-root fallback resolves and analyzes XML targets in order and counts each one', async () => {
+  async function run(policy, alter = () => {}) {
+    const files = simple();
+    files['Demo/Demo_Vanilla.toc'] = 'Deep\\Er\\View.xml';
+    files['Demo/Deep/Er/View.xml'] = '<Ui><Script file="Lib\\First.lua"/><Include file="Lib\\Part.xml"/><Script file="Near.lua"/></Ui>';
+    files['Demo/Deep/Er/Near.lua'] = 'Near=1'; files['Demo/Near.lua'] = 'Wrong=1';
+    files['Demo/Lib/First.lua'] = 'First=1'; files['Demo/Lib/Part.xml'] = '<Ui><Script file="Last.lua"/></Ui>'; files['Demo/Lib/Last.lua'] = 'Last=1';
+    alter(files);
+    const prepared = context(input => {if (policy) input.profile.pathPolicy.xmlReferenceFallback = policy;});
+    const fixture = memoryHost(files), trace = await traceSelectedSources(prepared, fixture.host);
+    assert.equal(fixture.closes, 1);
+    const aggregate = buildSelectedSourceAggregate(prepared, trace, composeGraphResolution(prepared, trace));
+    return {trace, graph: aggregate.graph, order: trace.occurrences.map(row => slash(row.sourcePath)), codes: trace.issues.map(row => row.code)};
+  }
+  const loaded = await run('addon-root');
+  assert.deepEqual(loaded.order, ['Demo/Demo_Vanilla.toc', 'Demo/Deep/Er/View.xml', 'Demo/Lib/First.lua', 'Demo/Lib/Part.xml', 'Demo/Lib/Last.lua', 'Demo/Deep/Er/Near.lua']);
+  assert.deepEqual(loaded.codes, []);
+  assert.deepEqual(loaded.trace.references.map(row => row.addonRootFallback), [false, true, true, false, false]);
+  assert.equal(loaded.graph.addonRootFallbackReferences, 2);
+  assert.equal(loaded.graph.missingReferences, 0);
+  assert.equal(loaded.trace.groups[0].resolutionEligible, true);
+  const strict = await run();
+  assert.deepEqual(strict.codes, ['SGRAPH0003', 'SGRAPH0003']);
+  assert.equal(strict.graph.addonRootFallbackReferences, 0);
+  const absent = await run('addon-root', files => {delete files['Demo/Lib/First.lua'];});
+  assert.deepEqual(absent.codes, ['SGRAPH0003']);
+  assert.equal(absent.graph.addonRootFallbackReferences, 1);
 });
