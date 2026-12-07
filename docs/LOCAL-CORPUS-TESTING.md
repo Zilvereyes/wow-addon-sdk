@@ -39,6 +39,29 @@ Synthetic tests cover BOM/mixed endings/Unicode, multiple variants, source priva
 
 `scripts/inspect-selected-addon-sources.mjs` is the separate runner for explicitly selected manifests and their Lua/XML references. It requires `--graph-profile`, `--resolution-profile`, `--xml-provider-profile` and `--xml-inline-lua-profile`. Its own [contract](PROPOSAL-SELECTED-SOURCE-GRAPH.md) defines traversal, source and directory verification, and aggregate reporting. [Issue #11](https://github.com/Zilvereyes/wow-addon-sdk/issues/11) records installed results and remaining acceptance work.
 
+### Acceptance with known deviations
+
+`scripts/accept-selected-addon-sources.mjs` takes the same root and flags plus a required `--known-deviations` file. It performs one full run and reports `accepted-with-known-deviations` (exit 0) or `rejected` (exit 1). Invalid input gives exit 2. The embedded aggregate keeps its own status, normally `failed`.
+
+```json
+{
+  "schemaVersion": 1,
+  "deviations": [
+    {"sourcePath": "Demo/View.xml", "sha256": "<64 lowercase hex digits>", "cause": "XML0002", "diagnostics": 1}
+  ]
+}
+```
+
+`cause` is `TOC0001`, `LUA0002`, `XML0002` or `toc-size-limit`; the last one has zero diagnostics. The digest covers the exact bytes the run analyzed. A TOC above the read limit is not analyzed, so the tool hashes it after the run. Review each entry before adding it: the tool checks the diagnostic code, not why the source is wrong. Keep the list outside the repository because it names installed files. The output contains only counts and these reason codes:
+
+| Reason | Meaning |
+| --- | --- |
+| `unlisted-deviation`, `changed-file`, `different-deviation`, `stale-entry` | The list does not match the run exactly |
+| `unsupported-error` | An error diagnostic that cannot be listed, including one in inline Lua |
+| `technical-failure`, `source-integrity`, `incomplete-discovery`, `fatal-run` | A read, encoding, worker, backend, invariant or other resource failure, a changed source or a partial run |
+| `graph-issue`, `resolver-issue` | An unresolved reference, another graph issue or a resolver problem |
+| `unexplained-selection`, `no-selected-group` | TOC selection failed for a reason other than a listed size deviation, such as a missing candidate, or no group selected a TOC |
+
 ## Per-file failure accounting
 
 The issue #26 tooling increment adds `tocAnalysis` without changing SDK contracts or the existing top-level `files`, `parsed`, diagnostics and skip fields. `discovered` counts classified regular TOCs, `attempted` counts read attempts, `submitted` counts parser calls and `completed` counts returned parser results. `accepted` and `rejected` count fully validated syntax verdicts; a TOC with warning diagnostics only is accepted, while any error makes it rejected. Read/backend/invariant failures and skipped oversized files never receive `parsed.toc` credit. Input bytes count successful bounded reads, including files whose later projection is rejected by an invariant.

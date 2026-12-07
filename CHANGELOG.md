@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Selected-source acceptance with known deviations (issue #11 A–E; private tooling, SDK packages unchanged)
+
+- Add `scripts/accept-selected-addon-sources.mjs`. It performs one full selected-source run and compares every remaining error with an exact private list of known deviations. Only `TOC0001`, `LUA0002`, `XML0002` and a TOC above the 8 MiB read limit can be listed, each bound to path, SHA-256, cause and diagnostic count. The run's own status, counters and limits are unchanged.
+
 ### Selected-source status separates warnings from errors (issue #11; private tooling, SDK packages unchanged)
 
 - A selected-source run or group whose only diagnostics are warnings now has status `incomplete` instead of `failed`. Error diagnostics and all technical failures still give `failed`, `passed` still requires no diagnostics, and exit codes and counters are unchanged. The grouped runner can therefore reuse a warnings-only group after its existing source verification.

@@ -11,6 +11,17 @@
 - Record failures using stable codes. List unrelated directory churn as a hypothesis when the run does not establish its cause.
 - Export counts and fixed error categories. Keep user paths, addon names, source bytes and local profile files out of public evidence.
 
+## Acceptance rule
+
+The [approved rule](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuecomment-7487497176) (A–E, 2026-12-07) allows Stage 7 to be accepted with known deviations:
+
+- The run status does not change. Acceptance is a separate verdict, `accepted-with-known-deviations`, and is never reported as `passed`.
+- Only `TOC0001`, `LUA0002`, `XML0002` and a TOC above the 8 MiB read limit can be known deviations. Technical failures, changed sources, incomplete discovery, unresolved references and resolver issues cannot.
+- The private list must match the run exactly. A new error, a changed file or a stale entry rejects the run.
+- Groups without a selected TOC, warnings, missing handler context and unknown availability keep the run from being `passed`. They are reported as coverage limits and do not block acceptance.
+
+[The acceptance command](LOCAL-CORPUS-TESTING.md#acceptance-with-known-deviations) applies this rule to one full invocation. A verdict covers only the recorded commit, profiles and installation. It does not establish client conformance or close the other items in issue #11.
+
 <a id="review-sequence"></a>
 
 ## Review sequence — historical snapshot (2026-12-05)
