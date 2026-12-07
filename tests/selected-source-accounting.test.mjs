@@ -52,7 +52,7 @@ test('actual SDK graph has unique files, separate inline calls, duplicate origin
 test('one validated dynamic diagnostic is counted once per analysis and three times per file occurrence', async () => {
   const files = simple(); files['Demo/Core.lua'] = 'Core=1\n_G.Other=2';
   const {aggregate} = await run(files);
-  assert.equal(aggregate.status, 'failed'); assert.equal(aggregate.completeUnderPolicy, false);
+  assert.equal(aggregate.status, 'incomplete'); assert.equal(aggregate.completeUnderPolicy, false);
   assert.deepEqual(aggregate.languages.lua.analysisDiagnosticsByCode, {LUA0004: 1});
   assert.deepEqual(aggregate.languages.lua.occurrenceDiagnosticsByCode, {LUA0004: 3});
   assert.equal(aggregate.languages.lua.syntaxAcceptedFiles, 1); assert.equal(aggregate.languages.lua.reusedAnalyses, 2);
@@ -68,7 +68,7 @@ test('reused XML inline bodies add occurrence diagnostics without doubling inlin
   assert.equal(aggregate.inlineLua.discoveredBodies, 1); assert.equal(aggregate.inlineLua.lexicalIncomplete, 1);
   assert.deepEqual(aggregate.inlineLua.diagnosticsByCode, {LUA0004: 1});
   assert.equal(aggregate.confirmedApiCalls.analyzeLua.returned, 1); assert.equal(aggregate.confirmedApiCalls.mapXmlValueRanges.returned, 1);
-  assert.equal(aggregate.status, 'failed'); partitions(aggregate);
+  assert.equal(aggregate.status, 'incomplete'); partitions(aggregate);
 });
 
 test('changed source withdraws all semantic and API credit while operational requests remain observed', async () => {
@@ -217,4 +217,36 @@ test('legacy completed counts may omit only the new failure detail histogram', (
   assert.equal(validSelectedSourceCounts(unknownEmptyPhase), false);
   const knownEmptyPhase = {...createSelectedSourceCounts(), failureDetailsByCode: {analyzeSource: {}}};
   assert.equal(validSelectedSourceCounts(knownEmptyPhase), true);
+});
+
+test('warnings alone are incomplete, while any error diagnostic still fails the run', async () => {
+  const status = async change => {const files = simple(); change(files); const {aggregate} = await run(files); partitions(aggregate); return aggregate;};
+  const toc = text => files => {files['Demo/Demo_Vanilla.toc'] = `${text}\nView.xml\nCore.lua`;};
+  const emptyItem = await status(toc('## SavedVariables: DB,,Other'));
+  assert.deepEqual(emptyItem.languages.toc.analysisDiagnosticsByCode, {TOC0004: 1}); assert.equal(emptyItem.status, 'incomplete');
+  const rejected = await status(files => {files['Demo/Core.lua'] = '_G.Other=2\nlocal = 1';});
+  assert.equal(rejected.languages.lua.syntaxRejectedFiles, 1); assert.equal(rejected.status, 'failed');
+  const mixed = await status(files => {toc('## Section ##')(files); files['Demo/Core.lua'] = '_G.Other=2';});
+  assert.equal(mixed.languages.toc.analysisDiagnosticsByCode.TOC0001, 1); assert.equal(mixed.status, 'failed');
+  const xml = await status(files => {files['Demo/Child.xml'] = '<Ui xsi:schemaLocation="x"/>';});
+  assert.deepEqual(xml.languages.xml.analysisDiagnosticsByCode, {XML0002: 1}); assert.equal(xml.status, 'failed');
+  const missing = await status(files => {files['Demo/Core.lua'] = '_G.Other=2'; files['Demo/Demo_Vanilla.toc'] += '\nAbsent.lua';});
+  assert.equal(missing.issuesByCode.SGRAPH0003, 1); assert.equal(missing.status, 'failed');
+});
+
+test('a resolver warning on an otherwise complete graph is never passed', async () => {
+  const {prepared, trace, composition, aggregate} = await run();
+  assert.equal(aggregate.status, 'passed');
+  const status = severity => {
+    const resolved = {...composition.resolved, diagnostics: [{code: 'SV0001', severity}]};
+    const result = buildSelectedSourceAggregate(prepared, trace, {...composition, resolved});
+    assert.equal(result.completeUnderPolicy, true); return result.status;
+  };
+  assert.equal(status('warning'), 'incomplete'); assert.equal(status('info'), 'incomplete'); assert.equal(status('error'), 'failed');
+});
+
+test('a diagnostic without a known severity is an accounting invariant failure', async () => {
+  const {prepared, trace, composition} = await run();
+  composition.resolved.diagnostics.push({code: 'SV0001', severity: 'private'});
+  assert.throws(() => buildSelectedSourceAggregate(prepared, trace, composition), /graph-accounting-invariant/u);
 });

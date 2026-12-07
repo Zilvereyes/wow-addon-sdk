@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Selected-source status separates warnings from errors (issue #11; private tooling, SDK packages unchanged)
+
+- A selected-source run or group whose only diagnostics are warnings now has status `incomplete` instead of `failed`. Error diagnostics and all technical failures still give `failed`, `passed` still requires no diagnostics, and exit codes and counters are unchanged. The grouped runner can therefore reuse a warnings-only group after its existing source verification.
+
 ### Selected-source AddOn-root fallback (issue #11 A; private tooling, SDK packages unchanged)
 
 - Add the optional graph-profile field `pathPolicy.xmlReferenceFallback`. With `'addon-root'`, an XML Include/Script whose XML-directory target is missing is looked up once more from the AddOn directory. `graph.addonRootFallbackReferences` counts the targets found this way. Omitting the field, or setting `'none'`, keeps the previous lookup. Stored group receipts without the new counter are analyzed again.
