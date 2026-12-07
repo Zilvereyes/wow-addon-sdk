@@ -22,6 +22,8 @@ export interface SelectedSourceGraphProfile {
       readonly kind: 'explicit-tokens';
       readonly tokens: readonly { readonly token: string; readonly replacement: string }[];
     };
+    /** Which extensions an XML Include may target. Omitted means `xml`. */
+    readonly includeTargets?: 'xml' | 'xml-and-lua';
   };
   readonly addons: readonly {
     readonly logicalAddonId: string;

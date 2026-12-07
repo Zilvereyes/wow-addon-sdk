@@ -155,3 +155,18 @@ test('reference source identity must exactly match its containing lookup source'
   assert.equal((await openGraphReference(ctx,{...ref,sourcePath:'Demo/A.toc'},load)).status,'opened');
   assert.deepEqual(opened,['Demo/Payload.lua']);
 });
+
+test('Include reaches Lua targets only under the explicit xml-and-lua policy',async()=>{
+  const source={file:'Demo/View.xml',range:{start:{line:0,column:0},end:{line:0,column:1}}};
+  const ref={sourcePath:source.file,source,conditions:[]};
+  for(const [policy,lua] of [[undefined,'unsupported'],['xml','unsupported'],['xml-and-lua','opened']]){
+    const ctx=context(p=>{if(policy!==undefined)p.profile.pathPolicy.includeTargets=policy;});
+    const opened=[],load=async path=>{opened.push(path);return true;};
+    for(const [kind,targetValue,status] of [['include','Child.xml','opened'],['include','Code.LUA',lua],
+      ['include','Nested.toc','unsupported'],['include','Asset.blp','unsupported'],['script','Code.lua','opened'],
+      ['script','Child.xml','unsupported'],['include','../../Outside.lua','blocked']]){
+      assert.equal((await openGraphReference(ctx,{...ref,kind,targetValue},load)).status,status,`${policy} ${kind} ${targetValue}`);
+    }
+    assert.deepEqual(opened,lua==='opened'?['Demo/Child.xml','Demo/Code.LUA','Demo/Code.lua']:['Demo/Child.xml','Demo/Code.lua']);
+  }
+});

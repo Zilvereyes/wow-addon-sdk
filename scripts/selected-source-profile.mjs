@@ -113,9 +113,12 @@ export function validateGraphProfile(input){
       stringUnits+=value.length;requireValue(stringUnits<=1024*1024);return value;
     };
     const id=text(supplied.id);
-    const rawPath=fields(supplied.pathPolicy,['separators','caseComparison','containment','links','variables']);
+    const rawPath=fields(supplied.pathPolicy,['separators','caseComparison','containment','links','variables'],['includeTargets']);
     const separators=text(rawPath.separators),caseComparison=text(rawPath.caseComparison),containment=text(rawPath.containment),links=text(rawPath.links);
     requireValue(separators==='slash-and-backslash'&&['exact','ascii-insensitive-unique'].includes(caseComparison)&&containment==='addons-root'&&links==='reject');
+    // Omitted stays omitted, so existing profiles keep their exact normalized shape.
+    const includePolicy=Object.hasOwn(rawPath,'includeTargets')?{includeTargets:text(rawPath.includeTargets)}:{};
+    requireValue(['xml','xml-and-lua',undefined].includes(includePolicy.includeTargets));
     const variables=fields(rawPath.variables,['kind','tokens']);requireValue(text(variables.kind)==='explicit-tokens');
     const seenTokens=new Set();
     const tokens=cells(variables.tokens,32).map(value=>{
@@ -146,6 +149,6 @@ export function validateGraphProfile(input){
       return{logicalAddonId,directory,addonBaseName,tocPaths};
     });
     return{profile:{schemaVersion:1,id,pathPolicy:{separators,caseComparison,containment,links,
-      variables:{kind:'explicit-tokens',tokens}},addons,limits},stringUnits};
+      variables:{kind:'explicit-tokens',tokens},...includePolicy},addons,limits},stringUnits};
   }catch{throw new GraphProfileError();}
 }
