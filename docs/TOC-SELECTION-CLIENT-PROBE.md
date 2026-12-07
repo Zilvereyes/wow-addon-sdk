@@ -62,7 +62,22 @@ The user supplied chat output from a second self-authored probe in the Classic E
 
 The TOC entries `C_Family_[Family].lua` and `C_Game_[Game].lua` selected the `Classic` and `Vanilla` files from nine candidates each.
 
-The first probe shows which candidate was selected when both existed. The follow-up shows that a Script can load when only the alternate candidate exists. They used different references, and the follow-up build is unknown, so a lookup order that prefers the XML directory and then tries another base is an inference and not an observation. `Sub\Probe.xml` is in `Sub`, and the parent of `Sub` is the AddOn root. The follow-up therefore cannot distinguish the AddOn root from the parent of the XML directory. A deeper fixture is needed to identify the base. To test the order, keep the Script reference and client build fixed and vary which candidate files exist. Alternate bases for Include have not been tested. The SDK resolver and profiles are unchanged.
+The first probe shows which candidate was selected when both existed. The follow-up shows that a Script can load when only the alternate candidate exists. They used different references, and the follow-up build is unknown, so a lookup order that prefers the XML directory and then tries another base is an inference and not an observation. `Sub\Probe.xml` is in `Sub`, and the parent of `Sub` is the AddOn root. The follow-up therefore cannot distinguish the AddOn root from the parent of the XML directory. The deeper fixture below identifies the base on one build. To test the order, keep the Script reference and client build fixed and vary which candidate files exist. This follow-up did not test alternate bases for Include. The SDK resolver and profiles are unchanged.
+
+### Follow-up: deeper fixture (2026-12-07)
+
+The user supplied chat output from a third self-authored probe on Classic Era version `1.15.9`, build `71313`, interface `11509`. `Deep\Er\Probe.xml` was loaded from the TOC, and every target existed at one location only.
+
+| Reference in `Deep\Er\Probe.xml` | Only existing target | Reported result |
+| --- | --- | --- |
+| First and last `<Script>` controls | XML directory | Loaded |
+| `<Script file="RootOnly\ScriptRoot.lua"/>` | AddOn root | Loaded |
+| `<Include file="RootOnly\IncludeLuaRoot.lua"/>` | AddOn root | Loaded |
+| `<Include file="RootOnly\IncludeXmlRoot.xml"/>` | AddOn root | Loaded |
+| `<Script file="ParentOnly\ScriptParent.lua"/>` | Parent of the XML directory | Not loaded |
+| `<Include file="ParentOnly\IncludeLuaParent.lua"/>` | Parent of the XML directory | Not loaded |
+
+On this build, the alternate base was the AddOn root and not the parent of the XML directory, for both Script and Include. The two-candidate loader probe reported its XML-directory markers in the same login, with no root markers. The XML-directory-first order is therefore observed on the same build, but with different references. These are observations of one client build.
 
 The generated suffix/heading scenarios above remain a separate probe. Copying them into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
 

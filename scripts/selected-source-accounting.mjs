@@ -40,7 +40,7 @@ export const createSelectedSourceCounts = () => ({
   graph: {sourceNodes: 0, analysisRecords: 0, occurrences: 0, referenceOccurrences: 0, resolvedReferences: 0,
     inactiveReferences: 0, blockedReferences: 0, unsupportedReferences: 0, missingReferences: 0,
     ambiguousReferences: 0, cyclicReferences: 0, activeGuards: 0, inactiveGuards: 0, unknownGuards: 0,
-    expandedTokenReferences: 0, unsupportedVariables: 0, guardIssuesByCode: {}},
+    expandedTokenReferences: 0, addonRootFallbackReferences: 0, unsupportedVariables: 0, guardIssuesByCode: {}},
   inlineLua: {discoveredBodies: 0, attemptedBodies: 0, skippedMissingContext: 0, syntaxAccepted: 0, syntaxRejected: 0,
     resourceBlocked: 0, backendBlocked: 0, lexicalComplete: 0, lexicalIncomplete: 0,
     mappingValidated: 0, originalParts: 0, diagnosticsByCode: {}},
@@ -219,6 +219,7 @@ export function buildSelectedSourceAggregate(context, trace, composition) {
       missing: 'missingReferences', ambiguous: 'ambiguousReferences', cycle: 'cyclicReferences'}[reference.status];
     invariant(key); add(graph, key); invariant(['active', 'inactive', 'unknown'].includes(reference.guard)); add(graph, `${reference.guard}Guards`);
     if (reference.expandedTarget !== null && reference.expandedTarget !== reference.targetValue) add(graph, 'expandedTokenReferences');
+    if (reference.addonRootFallback === true) add(graph, 'addonRootFallbackReferences');
     if (reference.status === 'unsupported' && reference.expandedTarget === null) add(graph, 'unsupportedVariables');
   }
   invariant(trace.guardEvaluations.length === trace.references.length);

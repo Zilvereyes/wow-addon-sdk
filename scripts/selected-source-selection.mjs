@@ -38,6 +38,8 @@ export async function selectGraphToc(context,addonIndex,loadToc){
 
 /** Evaluate first. Inactive targets are retained without expansion, path interpretation or loading.
  * Conditions/source must already be validated parser projections; loadTarget is trusted code, not profile data.
+ * Under the explicit addon-root policy, an XML reference whose XML-directory target is missing is looked up once more
+ * from reference.addonDirectory. No other outcome, including a technical failure, starts that second lookup.
  * 'opened' is an internal gate outcome, not a graph-resolution, syntax or native safety verdict.
  */
 export async function openGraphReference(context,reference,loadTarget){
@@ -58,6 +60,15 @@ export async function openGraphReference(context,reference,loadTarget){
     reference.kind==='include'?name.endsWith('.xml')||(request.profile.pathPolicy.includeTargets==='xml-and-lua'&&name.endsWith('.lua')):
       reference.kind==='script'&&name.endsWith('.lua');
   if(!eligible)return{status:'unsupported',evaluation,expandedTarget:expansion.expandedTarget};
-  const value=await loadTarget(targetPath,reference.conditions,evaluation);
-  return{status:'opened',evaluation,expandedTarget:expansion.expandedTarget,targetPath,value};
+  const opened={status:'opened',evaluation,expandedTarget:expansion.expandedTarget,targetPath,addonRootFallback:false,
+    value:await loadTarget(targetPath,reference.conditions,evaluation)};
+  if(reference.kind==='toc'||request.profile.pathPolicy.xmlReferenceFallback!=='addon-root'||opened.value?.status!=='missing')return opened;
+  const addon=normalizeGraphPath(reference.addonDirectory,[],{allowDirectory:true,maximumUnits});
+  if(addon.status!=='ready')return opened;
+  const alternate=normalizeGraphPath(expansion.expandedTarget,addon.components,{maximumUnits});
+  if(alternate.status!=='ready')return opened;
+  const alternatePath=alternate.components.join('/');
+  if(alternatePath===targetPath)return opened;
+  const value=await loadTarget(alternatePath,reference.conditions,evaluation);
+  return value?.status==='missing'?opened:{...opened,targetPath:alternatePath,addonRootFallback:value?.status==='ready',value};
 }

@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Selected-source AddOn-root fallback (issue #11 A; private tooling, SDK packages unchanged)
+
+- Add the optional graph-profile field `pathPolicy.xmlReferenceFallback`. With `'addon-root'`, an XML Include/Script whose XML-directory target is missing is looked up once more from the AddOn directory. `graph.addonRootFallbackReferences` counts the targets found this way. Omitting the field, or setting `'none'`, keeps the previous lookup. Stored group receipts without the new counter are analyzed again.
+
 ### Selected-source Include policy (issue #11 B; private tooling, SDK packages unchanged)
 
 - Add the optional graph-profile field `pathPolicy.includeTargets`. With `'xml-and-lua'`, an XML Include may target a Lua file, which is analyzed like a Script target. Omitting the field, or setting `'xml'`, keeps the previous behavior and normalized profile shape.

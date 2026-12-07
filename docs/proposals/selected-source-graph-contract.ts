@@ -24,6 +24,8 @@ export interface SelectedSourceGraphProfile {
     };
     /** Which extensions an XML Include may target. Omitted means `xml`. */
     readonly includeTargets?: 'xml' | 'xml-and-lua';
+    /** Second lookup base for an XML reference whose XML-directory target is missing. Omitted means `none`. */
+    readonly xmlReferenceFallback?: 'none' | 'addon-root';
   };
   readonly addons: readonly {
     readonly logicalAddonId: string;
@@ -161,7 +163,8 @@ export interface SelectedSourceGraphAggregate {
     readonly blockedReferences: number; readonly unsupportedReferences: number; readonly missingReferences: number;
     readonly ambiguousReferences: number; readonly cyclicReferences: number;
     readonly activeGuards: number; readonly inactiveGuards: number; readonly unknownGuards: number;
-    readonly expandedTokenReferences: number; readonly unsupportedVariables: number;
+    readonly expandedTokenReferences: number; readonly addonRootFallbackReferences: number;
+    readonly unsupportedVariables: number;
     readonly guardIssuesByCode: Readonly<Partial<Record<ConditionEvaluationResult['issues'][number]['code'], number>>>;
   };
   readonly inlineLua: {
@@ -203,6 +206,8 @@ export interface SelectedSourceGraphResult {
     readonly guard: ResolvedAvailability;
     readonly status: 'inactive' | 'resolved' | 'blocked' | 'unsupported' | 'missing' | 'ambiguous' | 'cycle';
     readonly targetSourcePath: string | null; readonly cycleAncestorOccurrenceId: number | null;
+    /** True when the target was found from the AddOn directory instead of the XML directory. */
+    readonly addonRootFallback: boolean;
   }[];
   readonly occurrences: readonly {
     readonly occurrenceId: number; readonly parentOccurrenceId: number | null;
