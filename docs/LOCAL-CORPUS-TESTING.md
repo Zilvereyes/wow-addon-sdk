@@ -9,9 +9,11 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm run test:corpus -- '<local-Classic-Era-AddOns-directory>'
 npm run test:corpus -- '<local-Classic-Era-AddOns-directory>' --lua-analysis
 npm run test:corpus -- '<local-Classic-Era-AddOns-directory>' --xml-analysis
-# Full acceptance remains failed until providers/reference traversal and diagnostics are accepted:
+# Always fails, because this runner does not follow load references (see below):
 npm run test:corpus -- '<local-Classic-Era-AddOns-directory>' --require-all-parsers
 ```
+
+`--require-all-parsers` fails by design in this runner, even when every parser is enabled. The inventory reads all files but does not follow how AddOns load them. The all-parser requirement in issue #11 is instead checked by [the acceptance command](#acceptance-with-known-deviations), under [this rule](STAGE-7-ACCEPTANCE.md#all-parser-requirement).
 
 `scripts/Test-WoWAddonCore.ps1 -AddOnsPath '<directory>'` first runs the SDK gates and then this optional local check. `-SkipInstall` reuses the current installation. Node 22+ and PowerShell 7 are required for that wrapper; CI uses Node 22/24 and npm 10.9.2.
 
