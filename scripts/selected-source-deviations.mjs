@@ -2,12 +2,13 @@
  * The list names local files, so only fixed reason codes and counts may leave this module.
  */
 import {createHash} from 'node:crypto';
+import {normalizeGraphPath} from './selected-source-profile.mjs';
 
 const CODE_BY_LANGUAGE = {toc: 'TOC0001', lua: 'LUA0002', xml: 'XML0002'};
 const SIZE = 'toc-size-limit', CAUSES = [...Object.values(CODE_BY_LANGUAGE), SIZE];
 const TOC_BYTES = 8 * 1024 * 1024; // The engine's fixed TOC read limit.
 const portable = value => value.replaceAll('\\', '/');
-const fold = value => portable(value).replace(/[A-Z]/gu, letter => letter.toLowerCase());
+const fold = value => value.replace(/[A-Z]/gu, letter => letter.toLowerCase());
 const exact = (value, fields) => value !== null && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).length === fields.length && fields.every(field => Object.hasOwn(value, field));
 
@@ -26,15 +27,37 @@ export function validateKnownDeviations(input) {
   return rows;
 }
 
-/** Hash the bytes the engine actually analyzes. The run's own final verification proves they did not change. */
-export function recordSourceDigests(host) {
-  const digests = new Map(), read = host.readSource;
+/** Hash the bytes the engine actually analyzes. The run's own final verification proves they did not change.
+ * A TOC rejected by the fixed read limit is identified through the guarded host at that moment, so a later
+ * assessment cannot confuse it with a quota failure. verifyOversized repeats the identification and must run
+ * before the host closes.
+ */
+export function recordSourceEvidence(host) {
+  const digests = new Map(), oversized = new Map(), read = host.readSource;
   host.readSource = async (sourcePath, maximum) => {
-    const result = await read(sourcePath, maximum);
+    let result;
+    try {result = await read(sourcePath, maximum);}
+    catch (error) {
+      if (error?.code === 'graph-native-input' && maximum === TOC_BYTES) {
+        try {
+          const found = await host.inspectOversizedToc(sourcePath);
+          if (found.byteLength > TOC_BYTES) oversized.set(sourcePath, {...found, rejections: (oversized.get(sourcePath)?.rejections ?? 0) + 1, verified: false});
+        } catch { /* Without an identity the original failure stays technical. */ }
+      }
+      throw error;
+    }
     digests.set(sourcePath, createHash('sha256').update(result.bytes).digest('hex'));
     return result;
   };
-  return digests;
+  async function verifyOversized() {
+    for (const [sourcePath, row] of oversized) {
+      try {
+        const current = await host.inspectOversizedToc(sourcePath);
+        row.verified = current.fingerprint === row.fingerprint && current.sha256 === row.sha256;
+      } catch {row.verified = false;}
+    }
+  }
+  return {digests, oversized, verifyOversized};
 }
 
 function errorCodes(result) {
@@ -47,7 +70,8 @@ function errorCodes(result) {
   return {listable, unsupported: errors(own).length - listable + errors(nested).length};
 }
 
-export function assessKnownDeviations({trace, composition, aggregate, digests, deviations, inspectOversized}) {
+/** profile is the prepared graph profile of the same run. */
+export function assessKnownDeviations({trace, composition, aggregate, profile, sources, deviations}) {
   const reasons = {}, reject = (reason, count = 1) => {if (count > 0) reasons[reason] = (reasons[reason] ?? 0) + count;};
   const sum = counts => Object.values(counts).reduce((total, count) => total + count, 0);
   const observed = new Map(), observe = (sourcePath, row) => {
@@ -65,15 +89,16 @@ export function assessKnownDeviations({trace, composition, aggregate, digests, d
     reject('source-integrity', sourceIntegrity.changed + sourceIntegrity.verificationFailures + sourceIntegrity.checked - sourceIntegrity.matching);
   }
 
-  const oversized = new Set();
+  const compare = profile.pathPolicy.caseComparison === 'exact' ? value => value : fold, oversized = new Set();
+  const digest = sourcePath => sources.oversized.get(sourcePath)?.sha256 ?? sources.digests.get(sourcePath);
   for (const [sourcePath, file] of trace.files) {
-    if (sum(file.failureCounts) === 0) continue;
-    let found = null;
-    if (file.language === 'toc' && file.fingerprint === null && file.failureCounts.resource === sum(file.failureCounts)) {
-      try {found = inspectOversized(sourcePath);} catch { /* An unreadable file stays a technical failure. */ }
+    const failures = sum(file.failureCounts), found = sources.oversized.get(sourcePath);
+    if (failures === 0) continue;
+    // Every failure of the file must be a recorded read-limit rejection of the same verified bytes.
+    if (!found || !found.verified || file.fingerprint !== null || file.failureCounts.resource !== failures || found.rejections !== failures) {
+      reject('technical-failure'); continue;
     }
-    if (found === null || !(found.byteLength > TOC_BYTES)) {reject('technical-failure'); continue;}
-    digests.set(sourcePath, found.sha256); oversized.add(fold(sourcePath)); observe(sourcePath, {cause: SIZE, diagnostics: 0});
+    oversized.add(compare(portable(sourcePath))); observe(sourcePath, {cause: SIZE, diagnostics: 0});
   }
   for (const {sourcePath, result} of trace.analyses) {
     const {listable, unsupported} = errorCodes(result);
@@ -85,9 +110,13 @@ export function assessKnownDeviations({trace, composition, aggregate, digests, d
   // Only a size deviation may explain a candidate that was not loaded.
   const {selection} = aggregate;
   reject('unexplained-selection', selection.unresolved + selection.ambiguous + selection.invalid);
+  const explained = tocPath => {
+    const normalized = normalizeGraphPath(tocPath, [], {maximumUnits: profile.limits.pathUnits});
+    return normalized.status === 'ready' && oversized.has(compare(normalized.components.join('/')));
+  };
   for (const group of trace.groups) {
     if (group.selection === null && (group.candidates.length === 0 ||
-        group.candidates.some(row => row.loaded === null && !oversized.has(fold(row.tocPath))))) reject('unexplained-selection');
+        group.candidates.some(row => row.loaded === null && !explained(row.tocPath)))) reject('unexplained-selection');
   }
   reject('no-selected-group', selection.selected > 0 ? 0 : 1);
 
@@ -96,7 +125,7 @@ export function assessKnownDeviations({trace, composition, aggregate, digests, d
     const key = portable(sourcePath), entry = deviations.get(key);
     if (!entry) {reject('unlisted-deviation'); continue;}
     matched.add(key);
-    if (entry.sha256 !== digests.get(sourcePath)) reject('changed-file');
+    if (entry.sha256 !== digest(sourcePath)) reject('changed-file');
     else if (entry.cause !== row.cause || entry.diagnostics !== row.diagnostics) reject('different-deviation');
     else {knownDeviations[row.cause].files++; knownDeviations[row.cause].diagnostics += row.diagnostics;}
   }

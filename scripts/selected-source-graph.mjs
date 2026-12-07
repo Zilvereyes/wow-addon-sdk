@@ -49,8 +49,8 @@ export async function analyzeSelectedSourceAggregate(request, host, {onVerifiedI
 }
 
 /** Private evidence for the acceptance check. The trace names local files and must not be serialized. */
-export async function analyzeSelectedSourceEvidence(request, host) {
-  const evidence = await analyzeGraph(request, host, false);
+export async function analyzeSelectedSourceEvidence(request, host, {onBeforeClose} = {}) {
+  const evidence = await analyzeGraph(request, host, false, onBeforeClose);
   evidence.trace.budget.check();
   return evidence;
 }

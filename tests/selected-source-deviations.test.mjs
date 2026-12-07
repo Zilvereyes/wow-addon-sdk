@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {analyzeSelectedSourceEvidence} from '../scripts/selected-source-graph.mjs';
-import {assessKnownDeviations, recordSourceDigests, validateKnownDeviations} from '../scripts/selected-source-deviations.mjs';
+import {assessKnownDeviations, recordSourceEvidence, validateKnownDeviations} from '../scripts/selected-source-deviations.mjs';
 import {getGraphRequest} from '../scripts/selected-source-context.mjs';
 import {context, memoryHost, simple, slash} from './selected-source-engine-fixtures.mjs';
 
@@ -17,12 +17,11 @@ const LIMIT = 8 * 1024 * 1024;
 const row = (sourcePath, content, cause, diagnostics = 1) => ({sourcePath, sha256: sha256(content), cause, diagnostics});
 const list = (...deviations) => ({schemaVersion: 1, deviations});
 
-async function assess(files, deviations, {alterContext = () => {}, alterHost = () => {}, alterEvidence = () => {}, oversized} = {}) {
+async function assess(files, deviations, {alterContext = () => {}, alterHost = () => {}, alterEvidence = () => {}} = {}) {
   const request = getGraphRequest(context(alterContext)), {host} = memoryHost(files, alterHost);
-  const digests = recordSourceDigests(host), evidence = await analyzeSelectedSourceEvidence(request, host);
+  const sources = recordSourceEvidence(host), evidence = await analyzeSelectedSourceEvidence(request, host, {onBeforeClose: sources.verifyOversized});
   alterEvidence(evidence);
-  return {evidence, result: assessKnownDeviations({...evidence, digests, deviations: validateKnownDeviations(deviations),
-    inspectOversized: oversized ?? (() => assert.fail('no oversized file expected'))})};
+  return {evidence, result: assessKnownDeviations({...evidence, profile: request.profile, sources, deviations: validateKnownDeviations(deviations)})};
 }
 const faulty = () => ({...simple(), 'Demo/View.xml': XML, 'Demo/Core.lua': LUA, 'Demo/Demo_Mainline.toc': TOC});
 const known = () => [row('Demo/View.xml', XML, 'XML0002'), row('Demo/Core.lua', LUA, 'LUA0002'), row('Demo/Demo_Mainline.toc', TOC, 'TOC0001')];
@@ -63,23 +62,58 @@ test('a selected TOC with a listed TOC0001 explains its SGRAPH0008', async () =>
   assert.deepEqual(result.aggregate.issuesByCode, {SGRAPH0008: 1}); assert.equal(result.verdict, 'accepted-with-known-deviations');
 });
 
-test('only a TOC above the size limit is a size deviation, bound by its own digest', async () => {
-  const files = withSecond(simple()), over = {alterContext: second, alterHost(host) {
-    const read = host.readSource;
-    host.readSource = (name, maximum) => {
-      if (slash(name).endsWith('Mainline.toc')) throw Object.assign(Error('authored limit'), {code: 'graph-native-budget'});
+// The memory host rejects one TOC like the native read limit and identifies it like the guarded host.
+const limited = ({code = 'graph-native-input', inspect = () => ({byteLength: LIMIT + 1, sha256: sha256('large'), fingerprint: 'stable'}), caseComparison, tocPath} = {}) => ({
+  alterContext(input) {
+    second(input); if (caseComparison) input.profile.pathPolicy.caseComparison = caseComparison;
+    if (tocPath) input.profile.addons[0].tocPaths[1] = tocPath;
+  },
+  alterHost(host) {
+    const read = host.readSource; let inspections = 0;
+    host.readSource = async (name, maximum) => {
+      if (slash(name).endsWith('Mainline.toc')) throw Object.assign(Error('authored limit'), {code});
       return read(name, maximum);
     };
-  }};
-  const entry = {sourcePath: 'Demo/Demo_Mainline.toc', sha256: sha256('large'), cause: 'toc-size-limit', diagnostics: 0};
-  const inspect = (byteLength, digest = entry.sha256) => ({...over, oversized: () => ({byteLength, sha256: digest})});
-  const {result} = await assess(files, list(entry), inspect(LIMIT + 1));
+    host.inspectOversizedToc = async () => inspect(inspections++);
+  },
+});
+const size = {sourcePath: 'Demo/Demo_Mainline.toc', sha256: sha256('large'), cause: 'toc-size-limit', diagnostics: 0};
+const technical = {'technical-failure': 1, 'unexplained-selection': 1, 'stale-entry': 1};
+
+test('only a verified read-limit rejection is a size deviation', async () => {
+  const files = withSecond(simple()), run = async (options, entry = size) => (await assess(files, list(entry), limited(options))).result;
+  const result = await run();
   assert.equal(result.verdict, 'accepted-with-known-deviations'); assert.equal(result.knownDeviations['toc-size-limit'].files, 1);
-  rejected((await assess(files, list(entry), inspect(LIMIT + 1, sha256('other')))).result, {'changed-file': 1});
-  // The same resource failure on a file within the limit is technical and cannot be listed.
-  rejected((await assess(files, list(entry), inspect(LIMIT))).result, {'technical-failure': 1, 'unexplained-selection': 1, 'stale-entry': 1});
-  rejected((await assess(files, list(entry), {...over, oversized() {throw Error('unreadable');}})).result,
-    {'technical-failure': 1, 'unexplained-selection': 1, 'stale-entry': 1});
+  rejected(await run({}, {...size, sha256: sha256('other')}), {'changed-file': 1});
+  // A quota failure on the same large file is technical, even though its size could be confirmed.
+  rejected(await run({code: 'graph-native-budget'}), technical);
+  rejected(await run({inspect: () => ({byteLength: LIMIT, sha256: size.sha256, fingerprint: 'stable'})}), technical);
+  rejected(await run({inspect() {throw Error('unreadable');}}), technical);
+  // The final identification before close must still match.
+  rejected(await run({inspect: index => ({byteLength: LIMIT + 1, sha256: size.sha256, fingerprint: 'stamp' + index})}), technical);
+  rejected(await run({inspect(index) {if (index > 0) throw Error('replaced'); return {byteLength: LIMIT + 1, sha256: size.sha256, fingerprint: 'stable'};}}), technical);
+});
+
+test('a quota failure beside a read-limit rejection of the same file still rejects', async () => {
+  const {result} = await assess(withSecond(simple()), list(size), {...limited(), alterEvidence({trace}) {
+    for (const file of trace.files.values()) if (slash(file.sourcePath) === size.sourcePath) file.failureCounts.resource++;
+  }});
+  rejected(result, technical);
+});
+
+test('unloaded candidates match the size deviation by normalized path and the configured case policy', async () => {
+  const files = withSecond(simple()), run = async options => (await assess(files, list(size), limited(options))).result;
+  for (const caseComparison of ['exact', 'ascii-insensitive-unique']) {
+    assert.equal((await run({caseComparison, tocPath: 'Demo/./Demo_Mainline.toc'})).verdict, 'accepted-with-known-deviations', caseComparison);
+  }
+  assert.equal((await run({tocPath: 'Demo/demo_mainline.toc'})).verdict, 'accepted-with-known-deviations');
+  // Under exact comparison the differently spelled candidate is missing, even while another group names the large file.
+  const options = limited({caseComparison: 'exact', tocPath: 'Demo/demo_mainline.toc'});
+  const {result} = await assess(files, list(size), {...options, alterContext(input) {
+    options.alterContext(input);
+    input.profile.addons.push({...input.profile.addons[0], logicalAddonId: 'authored/third', tocPaths: ['Demo/Demo_Mainline.toc']});
+  }});
+  rejected(result, {'unexplained-selection': 1});
 });
 
 test('a missing candidate TOC is never explained by the list', async () => {

@@ -52,7 +52,7 @@ Synthetic tests cover BOM/mixed endings/Unicode, multiple variants, source priva
 }
 ```
 
-`cause` is `TOC0001`, `LUA0002`, `XML0002` or `toc-size-limit`; the last one has zero diagnostics. The digest covers the exact bytes the run analyzed. A TOC above the read limit is not analyzed, so the tool hashes it after the run. Review each entry before adding it: the tool checks the diagnostic code, not why the source is wrong. Keep the list outside the repository because it names installed files. The output contains only counts and these reason codes:
+`cause` is `TOC0001`, `LUA0002`, `XML0002` or `toc-size-limit`; the last one has zero diagnostics. The digest covers the exact bytes the run analyzed. A TOC above the read limit is not analyzed. The guarded file host hashes it, up to 64 MiB, when the limit rejects it and again before the host closes. Review each entry before adding it: the tool checks the diagnostic code, not why the source is wrong. Keep the list outside the repository because it names installed files. The output contains only counts and these reason codes:
 
 | Reason | Meaning |
 | --- | --- |

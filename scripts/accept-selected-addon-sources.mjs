@@ -3,18 +3,16 @@
  */
 import path from 'node:path';
 import fs from 'node:fs';
-import {createHash} from 'node:crypto';
 import {readBoundedFile} from './read-bounded-file.mjs';
-import {prepareGraphContext} from './selected-source-context.mjs';
+import {getGraphRequest, prepareGraphContext} from './selected-source-context.mjs';
 import {validateXmlProviderProfile} from './xml-provider-validation.mjs';
 import {validateXmlInlineProfile} from './xml-inline-lua-validation.mjs';
 import {createSelectedSourceHost} from './selected-source-host.mjs';
 import {analyzeSelectedSourceEvidence} from './selected-source-graph.mjs';
-import {assessKnownDeviations, recordSourceDigests, validateKnownDeviations} from './selected-source-deviations.mjs';
+import {assessKnownDeviations, recordSourceEvidence, validateKnownDeviations} from './selected-source-deviations.mjs';
 import {graphFailurePhase, groupFailureSubcode} from './selected-source-failures.mjs';
 
 const required = ['--graph-profile', '--resolution-profile', '--xml-provider-profile', '--xml-inline-lua-profile', '--known-deviations'];
-const OVERSIZED_BYTES = 64 * 1024 * 1024;
 const invalid = () => {throw Error('Invalid selected-source CLI input.');};
 const json = filename => JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(readBoundedFile(filename, 1024 * 1024)));
 let root, request, context, deviations;
@@ -44,14 +42,10 @@ try {
 if (context) {
   let phase = 'initializeHost';
   try {
-    const host = await createSelectedSourceHost(root, context), digests = recordSourceDigests(host);
+    const host = await createSelectedSourceHost(root, context), sources = recordSourceEvidence(host);
     phase = 'analyzeGroup';
-    const evidence = await analyzeSelectedSourceEvidence(request, host);
-    const result = assessKnownDeviations({...evidence, digests, deviations, inspectOversized(sourcePath) {
-      // The engine matched this root-relative path without links but did not read the file.
-      const bytes = readBoundedFile(path.join(root, sourcePath), OVERSIZED_BYTES);
-      return {byteLength: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')};
-    }});
+    const evidence = await analyzeSelectedSourceEvidence(request, host, {onBeforeClose: sources.verifyOversized});
+    const result = assessKnownDeviations({...evidence, profile: getGraphRequest(context).profile, sources, deviations});
     process.stdout.write(JSON.stringify(result) + '\n');
     process.exitCode = result.verdict === 'accepted-with-known-deviations' ? 0 : 1;
   } catch (error) {
