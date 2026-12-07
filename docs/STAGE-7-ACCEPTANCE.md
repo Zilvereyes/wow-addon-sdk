@@ -22,6 +22,48 @@ The [approved rule](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuec
 
 [The acceptance command](LOCAL-CORPUS-TESTING.md#acceptance-with-known-deviations) applies this rule to one full invocation. A verdict covers only the recorded commit, profiles and installation. It does not establish client conformance or close the other items in issue #11.
 
+## Accepted run — 2026-12-07
+
+Verdict: **accepted with known deviations**. The run's own status is `failed`, as the acceptance rule requires.
+
+| Item | Value |
+| --- | --- |
+| Mode | One full invocation, read-only |
+| Source | `main` at `0c09c62da8308d44029019ff29670ea284e605e0`, clean checkout; [main CI 47867062527](https://github.com/Zilvereyes/wow-addon-sdk/actions/runs/47867062527) passed |
+| Runtime | Windows, Node 26.14.0, `corpus-files` Lua input |
+| Client | Classic Era 1.15.9, build 71313, interface 11509, as reported by an in-game probe earlier the same day; the command does not bind it |
+| Time | 410.6 s of the 900 s operation limit; memory was not sampled |
+| Groups | 112 requested: 109 selected, 2 no-match, 1 not invoked (the TOC above the read limit) |
+| Discovery | Complete; one version-control directory skipped |
+| Source integrity | 5,146 of 5,146 files matched; none changed |
+| References | 4,886 resolved and 73 inactive; none missing, ambiguous, unsupported, blocked or cyclic |
+
+| Language | Found | Eligible | Accepted | Rejected | Without a verdict |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TOC | 465 | 263 | 256 | 6 | 1 |
+| Lua | 6,516 | 4,186 | 4,185 | 1 | 0 |
+| XML | 1,209 | 698 | 677 | 21 | 0 |
+
+Every deviation matched the private list by path, SHA-256, cause and count:
+
+| Cause | Files | Diagnostics |
+| --- | ---: | ---: |
+| `TOC0001` | 6 | 20 |
+| `LUA0002` | 1 | 1 |
+| `XML0002` | 21 | 21 |
+| TOC above the 8 MiB read limit | 1 | 0 |
+
+A separate read-only check earlier that day found that all 21 XML files use the `xsi` prefix without declaring it. Each one parses without errors when only that declaration is added in memory.
+
+Coverage limits that remain:
+
+- 92 groups entered the resolver and 20 were blocked.
+- 540 of 1,076 inline Lua bodies have no declared context and were not analyzed.
+- 3,231 of 4,593 declarations have unknown availability.
+- Warnings: `LUA0004` 5,886 in Lua files and 23 in inline Lua, `TOC0004` 10, `TOC0002` 6, `XUI0004` 1.
+
+The sections below describe earlier runs. Their failed verdicts are unchanged.
+
 <a id="review-sequence"></a>
 
 ## Review sequence — historical snapshot (2026-12-05)
