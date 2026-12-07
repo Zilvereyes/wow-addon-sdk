@@ -32,20 +32,37 @@ The user supplied output from a local Classic Era client run. The reported clien
 | Probe case | Reported result |
 | --- | --- |
 | TOC Lua entry | Loaded |
-| XML Script at AddOn-root-relative path | Not loaded |
+| XML Script at AddOn-root-relative path | Not selected; the XML-directory candidate also existed and loaded |
 | XML Script at containing-XML-directory-relative path | Loaded |
-| Nested XML Script at AddOn-root-relative path | Not loaded |
+| Nested XML Script at AddOn-root-relative path | Not selected; the XML-directory candidate also existed and loaded |
 | Nested XML Script at containing-XML-directory-relative path | Loaded |
-| XML Include at AddOn-root-relative path | Not loaded |
+| XML Include at AddOn-root-relative path | Not selected; the XML-directory candidate also existed and loaded |
 | XML Include at containing-XML-directory-relative path | Loaded |
-| XML Include/Script at AddOn-root-relative path | Not loaded |
+| XML Include/Script at AddOn-root-relative path | Not selected; the XML-directory candidate also existed and loaded |
 | XML Include/Script at containing-XML-directory-relative path | Loaded |
-| XML Lua Include at AddOn-root-relative path | Not loaded |
+| XML Lua Include at AddOn-root-relative path | Not selected; the XML-directory candidate also existed and loaded |
 | XML Lua Include at containing-XML-directory-relative path | Loaded |
 | TOC family variable | Loaded |
 | TOC game variable | Loaded |
 
+Every XML case in this fixture has a file at both path bases. The results therefore show which candidate wins when both exist. They do not show whether the client tries the AddOn root when the XML-directory target is missing; the follow-up below tests that.
+
 This is user-reported runtime evidence for those cases on that build. It supports the observed directory-relative XML-reference behavior and successful family/game-variable expansion in TOC entries. It does not establish a general suffix-precedence or fallback policy, nor explain why a particular negative marker failed. The complete loader-probe AddOn source, ready-manifest digest, enabled-case list and a raw unfiltered log were not attached to this result, so the observation is not independently reproducible from the public record alone. No private client paths, installed AddOn sources or unrelated chat output are retained here.
+
+### Follow-up: missing XML-directory target (2026-12-07)
+
+The user supplied chat output from a second self-authored probe in the Classic Era client. The probe TOC declared interface `11509`; the client version and build were not recorded for this run. `Sub\Probe.xml` was loaded from the TOC, and each Lua target existed at one location only.
+
+| Reference in `Sub\Probe.xml` | Only existing target | Reported result |
+| --- | --- | --- |
+| `<Script file="Sub\A_FromRoot.lua"/>` | `Sub\A_FromRoot.lua`; `Sub\Sub\` did not exist | Loaded |
+| `<Script file="A_Control.lua"/>` | `Sub\A_Control.lua` | Loaded |
+| `<Include file="B_Include.lua"/>` | `Sub\B_Include.lua` | Loaded |
+| `<Include file="B_Control.xml"/>` with a nested Script | `Sub\B_Control.xml` | Loaded |
+
+The TOC entries `C_Family_[Family].lua` and `C_Game_[Game].lua` selected the `Classic` and `Vanilla` files from nine candidates each.
+
+Together, the two probes are consistent with a Script lookup that prefers the containing XML directory and falls back when that target is missing. The follow-up XML file was one directory below the AddOn root, so its parent directory and the AddOn root were the same place. The fallback base still needs a deeper fixture, and Include fallback has not been tested. The SDK resolver and profiles are unchanged.
 
 The generated suffix/heading scenarios above remain a separate probe. Copying them into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
 
