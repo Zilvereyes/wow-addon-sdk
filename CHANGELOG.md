@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Corpus command on Windows (repository tooling, SDK packages unchanged)
+
+- `npm run test:corpus` on Windows accepts an AddOns directory whose path contains spaces. It previously failed with `unreadable-root` before reading any file. The build now runs in `pretest:corpus`, so npm's `--ignore-scripts` option skips it.
+
 ### TOC section headings are comments (issue #10; `@wow-addon/toc-parser` behavior change)
 
 - `parseToc()` returns a nonempty `##` line with no colon and no square bracket, such as `## Core ##`, as a `comment` entry. It previously returned an `invalid` entry and a `TOC0001` error.
