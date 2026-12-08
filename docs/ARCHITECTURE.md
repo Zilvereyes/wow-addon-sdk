@@ -1,6 +1,6 @@
-# Arkitektur – WoW AddOn SDK
+# Architecture – WoW AddOn SDK
 
-## Afhængighedsregler
+## Dependency rules
 
 ```text
 @wow-addon/diagnostics                  # independent
@@ -12,54 +12,40 @@ addon-metadata      global-registry      # siblings: no mutual dependencies
        toc-metadata-adapter              # official bridge, imports metadata+registry+diagnostics
 ```
 
-`toc-parser` bruger `diagnostics` og `addon-metadata`. Registry bruger kun `diagnostics`. `toc-metadata-adapter` oversætter metadata til `GlobalDeclaration[]` og kan kalde `buildGlobalRegistry` som convenience.
+`toc-parser` uses `diagnostics` and `addon-metadata`. The registry uses only `diagnostics`. `toc-metadata-adapter` translates metadata into `GlobalDeclaration[]` and can call `buildGlobalRegistry` for convenience.
 
-Arkitekturen beskyttes af:
+These checks protect the architecture:
 
-1. `scripts/check-architecture.mjs` – scanner TypeScript AST-imports, manifest og tsconfig-references, forhindrer cykler/ulovlige afhængigheder. Kører også offline med installeret TypeScript.
-2. `.dependency-cruiser.cjs` – sekundært graph-audit, kræver installeret dependency-cruiser.
-3. `scripts/check-api-snapshots.mjs` – fail-closed sammenligning af kompileret API-kontrakt mod committed `.d.ts` baselines.
-4. `packages/*/api-extractor.json` og `packages/*/etc/*.api.md` – obligatorisk strict API Extractor i CI, med versionerede rapporter. Lokal regenerering kræver eksplicit review.
-5. `scripts/check-public-exports.mjs` – kontrollerer package-exports, identiske SDK-MIT-licenser i alle otte publishable workspaces og de særskilt godkendte backend-/licenshashes.
-6. `scripts/check-package-contents.mjs` – afviser manglende/uventede filer i npm's faktiske dry-run-liste.
+1. `scripts/check-architecture.mjs` scans TypeScript AST imports, manifests and tsconfig references. It prevents cycles and forbidden dependencies. It also works offline when TypeScript is installed.
+2. `.dependency-cruiser.cjs` is a second check of the dependency graph and needs dependency-cruiser.
+3. `scripts/check-api-snapshots.mjs` compares the compiled API contract with the committed `.d.ts` baselines and fails closed.
+4. `packages/*/api-extractor.json` and `packages/*/etc/*.api.md` configure the strict API Extractor check, which is required in CI and has versioned reports. Reports that are regenerated locally need an explicit review.
+5. `scripts/check-public-exports.mjs` checks the package exports, the identical SDK MIT licenses in all eight publishable workspaces, and the separately approved backend and license hashes.
+6. `scripts/check-package-contents.mjs` rejects missing or unexpected files in npm's actual dry-run list.
 
-v0.3.0 tilføjer fire beta-kontrakter i `addon-metadata`: separat environment-schema 1, klientmiljø samt logisk og præcis TOC-variantidentitet. Metadata-schema 2 og parser/registry-adfærd bevares. Se [migration](MIGRATION-v0.2-to-v0.3.md).
+v0.3.0 adds four beta contracts to `addon-metadata`: a separate environment schema 1, the client environment, and the logical and exact TOC variant identities. Metadata schema 2 and the behavior of the parser and registry do not change. See the [migration](MIGRATION-v0.2-to-v0.3.md).
 
-Den valgfrie `scripts/inspect-addon-corpus.mjs` er lokal tooling uden for core. Den læser TOC-filer og kan med eksplicitte flag kalde Lua/XML-syntaks, XML-provider og inline Lua i overvågede workers. Kildepositioner, decoded mappings og aggregerede diagnostics kontrolleres. PR #30 implementerer den særskilte `scripts/inspect-selected-addon-sources.mjs` til referencegrafen fra valgte TOC-filer. Filadgang og processer bliver i tooling. Se [implementeringen](IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) og [resultaterne fra den installerede samling](REVIEW-SELECTED-SOURCE-CORPUS.md).
+The optional `scripts/inspect-addon-corpus.mjs` is local tooling outside the core. It reads TOC files. With explicit flags, it can also run Lua and XML syntax, the XML provider and inline Lua in supervised workers. It checks source positions, decoded mappings and aggregated diagnostics. The separate `scripts/inspect-selected-addon-sources.mjs` follows the reference graph from selected TOC files. File access and processes stay in the tooling. See the [implementation](IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) and the [acceptance results](STAGE-7-ACCEPTANCE.md).
 
-v0.3.1 placerer den rene `selectTocVariant` og fire tilhørende kontrakter i `toc-metadata-adapter`, som allerede er den godkendte semantiske bro. Den bruger eksplicit caller-politik og returnerer et variant-ID med afledte issues; den ændrer ikke statisk metadata eller registry. Ingen ekstra pakker, loader-tabeller, filesystem-adgang eller reverse imports tilføjes. Se [det godkendte design](DESIGN-v0.3.1.md).
+v0.3.1 places the pure `selectTocVariant` and four related contracts in `toc-metadata-adapter`, which is already the approved semantic bridge. It uses an explicit caller policy and returns a variant ID with derived issues. It does not change static metadata or the registry. It adds no packages, loader tables, file system access or reverse imports. See the [approved design](DESIGN-v0.3.1.md).
 
-## Syntaks, semantik, registry
+## Syntax, semantics and registry
 
-`parseToc(text, path)` returnerer en AST-lignende `entries`-liste, `AddOnMetadata` og parse-diagnostics. `AddOnMetadata.savedVariableDeclarations` bevarer oprindelse og `InlineCondition[]`.
+`parseToc(text, path)` returns an AST-like list of `entries`, `AddOnMetadata` and parse diagnostics. `AddOnMetadata.savedVariableDeclarations` preserves the origin and `InlineCondition[]`.
 
-`toGlobalDeclarations([metadata])` producerer globale SavedVariables med `activationState: 'unconditional' | 'conditional'`. Der forsøges **ikke** klientbetingelsesevaluering. Forbrugere kan selv levere `activationState: 'unknown'` til `buildGlobalRegistry`.
+`toGlobalDeclarations([metadata])` produces global SavedVariables with `activationState: 'unconditional' | 'conditional'`. It does **not** evaluate client conditions. Consumers can supply `activationState: 'unknown'` to `buildGlobalRegistry` themselves.
 
-Registry deduplikerer ved `name` for lookup, men bevarer alle deklarationer med `source`, `addonId`, `kind` og `scope`. Den statiske TOC-adapter bruger fortsat TOC-stien som `addonId`. Den separate resolver vælger først variant og bruger logisk AddOn-ID på sine deklarationskopier. Registry advarer `SV0001` ved uforenelige SavedVariables-scopes inden for samme `addonId`; resolveren sender kun kendt aktive kopier til denne kontrol.
+The registry groups declarations by `name` for lookup, but preserves every declaration with its `source`, `addonId`, `kind` and `scope`. The static TOC adapter still uses the TOC path as `addonId`. The separate resolver selects a variant first and uses the logical AddOn ID on its copies of the declarations. The registry gives the warning `SV0001` for incompatible SavedVariables scopes within the same `addonId`. The resolver passes only copies that are known to be active to this check.
 
-`listGlobals()` eksponerer kun ubetingede globals. Vælg `includeConditional` eller `includeUnknown` eksplicit, når det er sikkert for forbrugeren.
+`listGlobals()` returns only unconditional globals. Select `includeConditional` or `includeUnknown` explicitly when that is safe for the consumer.
 
-## Diagnostics og positioner
+## Diagnostics and positions
 
-`SourceRange = {start:{line,column},end:{line,column}}`. Positioner er 0-baserede UTF-16-kodeenheder, slutposition er eksklusiv. `Diagnostic.code` er stabil, mens `message` må lokaliseres. Koden definerer ikke VS Code CodeActions, QuickFixes eller editorafhængigheder.
+`SourceRange = {start:{line,column},end:{line,column}}`. Positions are zero-based UTF-16 code units, and the end position is exclusive. `Diagnostic.code` is stable, while `message` may be localized. The code defines no VS Code CodeActions, QuickFixes or editor dependencies.
 
 ## Roadmap
 
-- **0.2.0:** diagnostics, global-registry, toc-metadata-adapter, arkitekturgates og API snapshots.
-- **0.3.0:** client environment og logisk AddOn-identitet.
-- **0.3.1:** aktiv TOC-variantvalg før condition evaluation.
-- **0.3.2:** provider-neutral condition provenance.
-- **0.3.3:** tri-state condition evaluation uden mutation.
-- **0.3.4:** resolved global availability uden læk fra ikke-valgte TOC-varianter.
-- **0.3.5:** Architectural Freeze – reviewed API, migrations, release- og licensing-gates. Se [roadmap](ROADMAP-v0.3.5.md).
-- **0.4.0:** godkendt Lua-analysepakke med faktisk parser/provider og lokale corpus-tests.
-- **0.4.1:** godkendt opt-in Lua-corpusprofil med eksplicit byte-transport, hashbang-behandling og overvågede ressourcegrænser; standardprofilen er uændret.
-- **0.5.0:** godkendt XML-syntaksparser med namespace-kontrol og decoded mappings til original kilde; ingen XML-provider eller loader-referencegraf.
-- **0.6.0:** godkendt XML-faktaprovider med eksplicit navnerumspolitik, ukendte frame-kandidater, uafklarede referencer og mapped inline-tekst.
-- **0.7.0:** eksplicit inline Lua-kontekst, disjunkte originalkildespænd og opt-in corpus-komposition.
-- **Valgt kildegraf:** privat referencegraf i PR #30. Accepttesten mod den installerede samling afventer et gennemført resultat.
-- **Senere analyse/adapters:** resterende XML-domæner og LuaLS-integration.
-- **1.0.0:** Consumer Stability – eksplicitte kompatibilitetsgarantier; major-version ved breaking changes.
+See the [version history and roadmap](VERSION-HISTORY.md#roadmap).
 
 ## JavaScript/TypeScript ABI
 
@@ -79,7 +65,7 @@ The XML A–F increment was approved by the user on 2026-11-17 ([decision on #11
 
 The fixed XML budgets are 1 Mi UTF-16 input units before source indexing, 50,000 combined element/attribute/text/mapping records, element depth 256 and 2 Mi aggregate decoded UTF-16 units. Namespace constraints default to enabled; only direct SDK callers can explicitly disable them. DTD/XML 1.1 rejection, fixed fail-closed diagnostics and empty error projections preserve an honest syntax contract. Direct callers own heap/deadline supervision. Local tooling uses strict UTF-8 with retained BOM, at most 4 Mi input bytes (also subject to the generic caller cap), a 256 MiB old-space child, a 10-second request deadline and a 32 MiB output cap. It verifies source bounds, raw slices, decoded-map coverage, JSON round trips and aggregate before/after source hashes. These are verification mechanisms; current-run results and CI acceptance belong in dated evidence records. See [XML migration](MIGRATION-v0.4-to-v0.5.md).
 
-`addon-metadata` er JSON-serialiserbar, men `SourceRange` JSON-struktur er ændret i v0.2.0. `METADATA_SCHEMA_VERSION = 2` identificerer det nye serialiserede SourceRange-format. Payloads fra v0.1 kræver migration til det nye format.
+`addon-metadata` can be serialized as JSON, but the JSON structure of `SourceRange` changed in v0.2.0. `METADATA_SCHEMA_VERSION = 2` identifies the new serialized format. Payloads from v0.1 must be migrated to it.
 
 The approved v0.6.0 `xml-analysis` extension is an optional semantic leaf importing only xml-parser, diagnostics and global-registry. The earlier seven public APIs and five core boundaries are unchanged. The syntax package gains no registry import or reverse edge; no new third-party dependency is added. Shared versions/internal ranges advance together and all 84 existing external lock records remain exact. The new four-file payload contains only package.json, LICENSE and dist/index.js/index.d.ts.
 

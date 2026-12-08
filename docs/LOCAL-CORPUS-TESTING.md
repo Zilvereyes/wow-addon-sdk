@@ -259,7 +259,7 @@ The fresh XML-focused run produced 1,199 actual verdicts (1,146 accepted, 53 XML
 
 ## Approved v0.6.0 XML fact provider
 
-The user approved provider A–D on 2026-11-17. [Profiles explained in Danish](XML-PROVIDER-PROFILES.md) describes the configuration without requiring the user to author JSON. The caller supplies an explicit `{schemaVersion:1,policy}` file; there is no automatic installed vocabulary or namespace fallback. The profile read is bounded to 1 MiB and validated before source discovery. Repeated/missing/invalid profiles and a provider flag without `--xml-analysis` fail explicitly.
+The user approved provider A–D on 2026-11-17. [What is an XML profile?](XML-PROVIDER-PROFILES.md) describes the configuration without requiring the user to author JSON. The caller supplies an explicit `{schemaVersion:1,policy}` file; there is no automatic installed vocabulary or namespace fallback. The profile read is bounded to 1 MiB and validated before source discovery. Repeated/missing/invalid profiles and a provider flag without `--xml-analysis` fail explicitly.
 
 Authored runnable example:
 
