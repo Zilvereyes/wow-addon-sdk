@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const packages = ['diagnostics', 'addon-metadata', 'toc-parser', 'global-registry',
-  'toc-metadata-adapter', 'lua-analysis', 'xml-parser', 'xml-analysis'];
+  'toc-metadata-adapter', 'lua-analysis', 'xml-parser', 'xml-analysis', 'file-references'];
 const repository = process.cwd();
 
 // Audits operate on copied manifests/configs and authored sources. Corrupting
@@ -73,7 +73,7 @@ test('gate hardening fixtures preserve legitimate dependency, export and strict-
     const result = audit(script);
     assert.equal(result.error, undefined);
     assert.equal(result.status, 0, result.stderr);
-    if (script === 'run-api-extractor.mjs') assert.equal(result.stdout.match(/AUTHORED_EXTRACTOR_INVOKED/gu)?.length, 8);
+    if (script === 'run-api-extractor.mjs') assert.equal(result.stdout.match(/AUTHORED_EXTRACTOR_INVOKED/gu)?.length, 9);
   }
 }));
 

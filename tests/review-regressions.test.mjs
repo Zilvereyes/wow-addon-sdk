@@ -37,7 +37,7 @@ test('whitespace-only CSV cell reports the position after whitespace', () => {
 });
 // Execute the actual audit on a synthetic workspace, including the approved
 // optional Lua extension without changing the five core dependency boundaries.
-const packages = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis'];
+const packages = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis','file-references'];
 function auditWithSource(packageName, contents, dependencies, mutate = () => {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wow-sdk-audit-'));
   try {
@@ -91,6 +91,23 @@ test('only the approved Lua extension may import its exact pinned backend', () =
   const forbidden = auditWithSource('toc-parser', "import parser from 'luaparse';");
   assert.notEqual(forbidden.status, 0);
   assert.match(forbidden.stderr, /forbidden external module/);
+});
+
+test('only file-references may use Node.js modules, and only the two approved ones', () => {
+  const load = "import { open } from 'node:fs/promises'; import path from 'node:path';";
+  assert.equal(auditWithSource('file-references', load).status, 0);
+  for (const name of packages.filter(name => name !== 'file-references')) {
+    for (const source of [load, "import 'fs';", "export type Stats = import('node:fs').Stats;", "void import('node:fs');"]) {
+      const result = auditWithSource(name, source);
+      assert.notEqual(result.status, 0, name);
+      assert.match(result.stderr, /forbidden external module|diagnostics must not import/);
+    }
+  }
+  for (const module of ['node:fs', 'node:child_process', 'node:http', 'fs/promises']) {
+    const result = auditWithSource('file-references', `import '${module}';`);
+    assert.notEqual(result.status, 0, module);
+    assert.match(result.stderr, /file-references imports forbidden external module/);
+  }
 });
 
 test('core runtime dependency declarations cannot bypass the boundary without imports', () => {
@@ -219,7 +236,7 @@ test('public export gate rejects additional conditional entry points under the p
   }
 });
 
-test('XML provider root exports and SDK license remain part of the eight-package gate', () => {
+test('XML provider root exports and SDK license remain part of the nine-package gate', () => {
   const extra = auditPublicExports(root => {
     const file = path.join(root, 'packages/xml-analysis/package.json');
     const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -261,10 +278,10 @@ function auditApiSnapshots(mutate = () => {}) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 
-test('API gate preserves 78 beta exports and the provider runtime/type split even if copied baselines are changed too', () => {
+test('API gate preserves 83 beta exports and the provider runtime/type split even if copied baselines are changed too', () => {
   const valid = auditApiSnapshots();
   assert.equal(valid.status, 0, valid.stderr);
-  assert.match(valid.stdout, /78 beta exports \(16 runtime, 62 type-only\)/);
+  assert.match(valid.stdout, /83 beta exports \(17 runtime, 66 type-only\)/);
   for (const alter of [
     declarations => declarations.replace('@beta', '@public'),
     declarations => declarations + '/** @beta */\nexport interface UnreviewedProviderExport {}\n',

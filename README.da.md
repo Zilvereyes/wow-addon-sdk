@@ -47,7 +47,7 @@ Du giver SDK'et teksten fra en fil. Du får dette tilbage:
 - **De globale navne.** Det er navne i Lua-koden, som alle AddOns i spillet kan se. To AddOns, der bruger samme navn, kan ødelægge noget for hinanden.
 - **En liste over problemer.** Hvert problem har en kode, for eksempel `TOC0001`, en kort besked og det præcise sted i filen.
 
-SDK'ets pakker læser kun den tekst, du giver dem. De ændrer ikke dine filer, kører ikke AddOn'ens kode og har ingen forbindelse til spillet.
+De fleste af SDK'ets pakker læser kun den tekst, du giver dem. Én valgfri pakke, `file-references`, kigger i en mappe, du selv vælger. Ingen af dem ændrer dine filer, kører AddOn'ens kode eller har forbindelse til spillet.
 
 ## Er det noget for mig?
 
@@ -195,6 +195,43 @@ MyAddon/Frame.xml:1 error XML0002: Invalid XML syntax or namespace constraints.
 
 De tre fejl er et manglende kolon, et lighedstegn for meget og et `<Frame>`, der aldrig bliver lukket. Alle koder er forklaret i [oversigten over problemkoder](docs/DIAGNOSTIC-CODES.md) (på engelsk).
 
+### Find manglende filer
+
+`checkFileReferences` kigger i en mappe og fortæller, hvilke af de nævnte filer der mangler, ikke kan åbnes eller er skrevet med andre store og små bogstaver. Windows er ligeglad med den forskel, men det er andre systemer ikke altid.
+
+Funktionen er nyere end version 0.8.0. Indtil videre virker den derfor kun i SDK'ets mappe, ikke med filerne fra udgivelsen.
+
+```javascript
+import { readFile } from 'node:fs/promises';
+import { parseToc } from '@wow-addon/toc-parser';
+import { checkFileReferences } from '@wow-addon/file-references';
+
+const folder = 'examples/ZilverUI';
+const toc = parseToc(await readFile(`${folder}/ZilverUI_Mainline.toc`, 'utf8'), 'ZilverUI_Mainline.toc');
+
+// '' betyder selve AddOn-mappen. Stier i en .toc-fil begynder der.
+const references = toc.metadata.fileEntries.map(({ path, source }) => ({ path, source, directories: [''] }));
+const { diagnostics } = await checkFileReferences(folder, references);
+
+for (const problem of diagnostics) {
+  const line = problem.source.range.start.line + 1;
+  console.log(`${problem.source.file}:${line} ${problem.severity} ${problem.code}: ${problem.message}`);
+}
+```
+
+AddOn'en i eksemplet indeholder kun sin `.toc`-fil, så kontrollen skriver:
+
+```text
+ZilverUI_Mainline.toc:11 error FILE0001: File not found: Core.lua
+ZilverUI_Mainline.toc:12 error FILE0001: File not found: Modules\Chat.lua
+ZilverUI_Mainline.toc:13 warning FILE0004: File not checked (variable): [Family]\Core_Family.lua
+ZilverUI_Mainline.toc:14 warning FILE0004: File not checked (variable): Localization\[TextLocale].lua
+```
+
+De to første filer mangler. De to sidste stier er ikke tjekket, fordi de indeholder en variabel i kantede parenteser, som spillet udskifter. Udfyld den selv før kontrollen, for svaret afhænger af spilversion og sprog.
+
+For en fil, der er nævnt i en XML-fil, angiver du de mapper, der skal prøves, i rækkefølge, for eksempel `['Ui', '']` for `Ui/View.xml`. Det er [den rækkefølge, vi har set i Classic Era](docs/TOC-SELECTION-CLIENT-PROBE.md) (på engelsk).
+
 ### Installér det i dit eget projekt
 
 Pakkerne er ikke på npm, så du installerer dem fra filer:
@@ -219,7 +256,7 @@ Har du brugt en tidligere version, så læs [hvad der er ændret fra 0.7 til 0.8
 
 ### Pakkerne
 
-SDK'et er delt op i otte pakker, så et værktøj kan nøjes med det, det har brug for.
+SDK'et er delt op i ni pakker, så et værktøj kan nøjes med det, det har brug for. `file-references` er ikke med i udgivelsen 0.8.0.
 
 | Pakke | Hvad den gør | Vigtigste funktioner |
 | --- | --- | --- |
@@ -227,6 +264,7 @@ SDK'et er delt op i otte pakker, så et værktøj kan nøjes med det, det har br
 | `@wow-addon/lua-analysis` | Tjekker Lua 5.1-kode og finder globale navne | `analyzeLua` |
 | `@wow-addon/xml-parser` | Læser XML-filer | `parseXml` |
 | `@wow-addon/xml-analysis` | Finder frames, filhenvisninger og indlejret Lua-kode i XML | `analyzeXml`, `mapXmlValueRanges` |
+| `@wow-addon/file-references` | Finder manglende filer og forkerte store og små bogstaver i stier | `checkFileReferences` |
 | `@wow-addon/global-registry` | Samler globale navne og finder konflikter | `buildGlobalRegistry`, `listGlobals` |
 | `@wow-addon/toc-metadata-adapter` | Gør gemte indstillinger fra `.toc`-filer til globale navne og finder ud af, hvilke der gælder for en spilversion, ud fra regler, du selv angiver | `toGlobalDeclarations`, `buildTocGlobalRegistry`, `selectTocVariant`, `evaluateGlobalConditions`, `resolveGlobalRegistry` |
 | `@wow-addon/addon-metadata` | Fælles datatyper, der beskriver en AddOn | Mest typer |
@@ -239,7 +277,7 @@ Ingen af dem er bundet til et bestemt redigeringsprogram. Placeringer er UTF-16-
 - **Det beviser ikke, at en AddOn virker i spillet.** Det finder fejl i, hvordan filerne er skrevet, ikke fejl i det, koden gør.
 - **Det retter eller ændrer ikke dine filer.**
 - **Det kender ikke alle spillets regler.** Når svaret afhænger af spilversionen, angiver du selv reglerne. Hvis SDK'et ikke kan vide noget, melder det, at det er ukendt, i stedet for at gætte.
-- **Pakkerne åbner ikke filer og følger ikke henvisninger mellem dem.** Det gør dit eget værktøj. I dette projekt ligger der testscripts, som gør det for hele AddOns-mapper.
+- **Pakkerne læser ikke filer fra disken og følger ikke henvisninger mellem dem.** Det gør dit eget værktøj. `file-references` tjekker kun, at de filer, du nævner, findes og kan åbnes. I dette projekt ligger der testscripts, som gør det for hele AddOns-mapper.
 - **Det fortolker ikke alt i XML.** Det regner for eksempel ikke frame-navne ud, der bruger `$parent`.
 - **Det indeholder ikke Blizzards kode, billeder eller andre spilfiler.**
 

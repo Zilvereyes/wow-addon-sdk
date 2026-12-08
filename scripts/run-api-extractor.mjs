@@ -32,7 +32,8 @@ const packages = [
     'toc-metadata-adapter',
     'lua-analysis',
     'xml-parser',
-    'xml-analysis'
+    'xml-analysis',
+    'file-references'
 ];
 
 // A successful CLI exit only proves report comparison when the reviewed entry,

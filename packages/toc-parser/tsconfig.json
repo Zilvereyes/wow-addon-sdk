@@ -9,6 +9,7 @@
     "rootDir": "src",
     "outDir": "dist",
     "skipLibCheck": true,
+    "types": [],
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true
   },

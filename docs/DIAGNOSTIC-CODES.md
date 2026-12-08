@@ -125,6 +125,30 @@ Names are compared exactly, so `<Onload>` is reported when only `OnLoad` is list
 
 Provider corpus validation requires each ambiguous element's exact warning source before committing any fact/map/diagnostic credit. Malformed projections are invariant failures; read, encoding, worker, resource and syntax rejection remain separate dispositions. Inline body facts are not Lua syntax verdicts. [Provider migration](MIGRATION-v0.5-to-v0.6.md) records the complete boundaries.
 
+## File references (not in v0.8.0)
+
+`checkFileReferences` returns these codes ([rules approved in issue #83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83#issuecomment-7534609690)):
+
+| Code | Severity | Result | Meaning |
+| --- | --- | --- | --- |
+| `FILE0001` | error | `missing` | The file is not in any of the folders to try |
+| `FILE0002` | error | `unreadable` | The file, or a folder on the way to it, cannot be opened |
+| `FILE0003` | warning | `case-mismatch` | The file exists, but its path is written with different upper/lower case |
+| `FILE0004` | warning | `rejected` | The path was not checked |
+
+The message of `FILE0004` contains the reason:
+
+| Reason | Meaning |
+| --- | --- |
+| `outside-root` | The path leaves the selected folder |
+| `invalid-path` | The path is empty or absolute, ends with a separator, or contains a name that Windows does not accept |
+| `variable` | The path contains a variable such as `[Family]`. Expand it before the check. |
+| `link` | The path goes through a symbolic link or junction below the selected folder |
+| `wrong-type` | The path leads to something other than a file, such as a folder |
+| `ambiguous` | Several names differ only in upper/lower case |
+
+Only the letters A–Z are compared without regard to case. `Ærø.lua` and `ærø.lua` are different names.
+
 ## v0.7.0 explicit inline contexts and mapping
 
 No diagnostic codes are added. Invalid Lua context/parameters or function-body `allowShebang:true` produce LUA0001; forbidden function-body BOM/hashbang and unavailable root varargs produce LUA0002. Context budget failures produce LUA0003. Existing chunk defaults and fixed message identities remain unchanged.

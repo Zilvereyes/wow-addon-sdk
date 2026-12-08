@@ -16,10 +16,15 @@ const allowed = new Map([
   ['lua-analysis', ['diagnostics','global-registry']],
   ['xml-parser', ['diagnostics']],
   ['xml-analysis', ['diagnostics','global-registry','xml-parser']],
+  ['file-references', ['diagnostics']],
 ]);
 const external = new Map([
   ['lua-analysis', { luaparse: '0.3.1' }],
   ['xml-parser', { saxes: '6.0.0', xmlchars: '2.2.0' }],
+]);
+// The only package that may use Node.js modules, and only these two.
+const builtin = new Map([
+  ['file-references', ['node:fs/promises', 'node:path']],
 ]);
 const errors = [];
 const pkgNames = [...allowed.keys()];
@@ -144,7 +149,7 @@ for (const [name, permitted] of allowed) {
         const resolved = path.resolve(path.dirname(file), spec);
         const here = path.resolve(folder) + path.sep;
         if (!resolved.startsWith(here)) errors.push(`${name} imports outside its package: ${spec}`);
-      } else if (!Object.hasOwn(external.get(name) ?? {}, spec)) {
+      } else if (!Object.hasOwn(external.get(name) ?? {}, spec) && !builtin.get(name)?.includes(spec)) {
         errors.push(`${name} imports forbidden external module: ${spec}`);
       }
     }

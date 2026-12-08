@@ -4,6 +4,11 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Missing files and wrong upper/lower case in paths (issue #83 A–D; new package `@wow-addon/file-references`)
+
+- Add `checkFileReferences(root, references)`. It checks whether each referenced file exists below a folder you choose, can be opened and is written with the same upper/lower case. The new codes are `FILE0001` to `FILE0004`.
+- This is the only package with file system access. The architecture check rejects Node.js modules in the other eight, and their API and behavior do not change. `@types/node` is a new development dependency.
+
 ### More evidence from Classic Era (issue #82 A–D; documentation and tests, SDK packages unchanged)
 
 - Record which TOC file Classic Era 1.15.9 (build 71313) loads when several variants exist, and where it looks first for a file that an XML file refers to.
