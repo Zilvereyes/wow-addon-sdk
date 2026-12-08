@@ -64,7 +64,8 @@ export interface XmlAnalysisResult {
  * Output: 50,000 fact/declaration/condition/value-cell/mapping records total.
  * Input/backend/resource failures expose no partial facts; XUI0004 warnings
  * preserve independent facts with complete=false. They include handlers that
- * are skipped because the policy does not list their name or owner.
+ * are skipped because the policy does not list their name or owner. An XML0006
+ * warning from the XML parser is passed on and does not change completeness.
  * Returned nested records are independently owned, not runtime frozen. Inline
  * bodies are not parsed as Lua.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.

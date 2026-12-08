@@ -59,6 +59,9 @@ class Failure extends Error {
   constructor(readonly code: string, readonly offset: number) { super(code); }
 }
 type MutableElement = { -readonly [K in keyof XmlElement]: XmlElement[K] };
+// Classic Era loads AddOn files that use this one attribute without declaring xsi.
+const toleratedAttribute = 'xsi:schemaLocation';
+const xsiNamespace = 'http://www.w3.org/2001/XMLSchema-instance';
 const whitespace = (unit: string | undefined) => unit !== undefined && /[ \t\r\n]/u.test(unit);
 
 /**
@@ -66,6 +69,9 @@ const whitespace = (unit: string | undefined) => unit !== undefined && /[ \t\r\n
  * Reject DTDs and XML 1.1; never execute source or resolve external entities.
  * Input is bounded to 1 Mi UTF-16 units before indexing, 50,000 combined
  * element/attribute/text/mapping records, depth 256 and 2 Mi decoded units.
+ * With namespaces enabled, an undeclared xsi prefix is accepted only on the root
+ * attribute xsi:schemaLocation. It gives an XML0006 warning and the result stays
+ * complete.
  * Every failure returns empty projections and fixed diagnostics. Native getters
  * are caller code; only the documented option is consumed, once. Returned
  * records are owned per call (readonly types do not imply runtime freezing).
@@ -119,7 +125,8 @@ export function parseXml(content: string, sourcePath: string, options?: XmlParse
   } catch { return failed('XML0001'); }
   let records = 0, decodedUnits = 0, tokenStart = 0, tokenEnd = 0;
   function count(offset: number) { if (++records > 50000) throw new Failure('XML0003', offset); }
-  const elements: MutableElement[] = [], text: XmlText[] = [], stack: number[] = [];
+  const elements: MutableElement[] = [], text: XmlText[] = [], stack: number[] = [], warnings: Diagnostic[] = [];
+  let undeclaredXsi = false;
   const elementStarts: number[] = [];
   function value(start: number, end: number, attribute: boolean, cdata = false): XmlValue {
     let decoded = '';
@@ -161,7 +168,13 @@ export function parseXml(content: string, sourcePath: string, options?: XmlParse
   }
   try {
     // Namespace metadata is final only on opentag. No backend object escapes.
-    const parser = new SaxesParser({ xmlns: namespaceAware, defaultXMLVersion: '1.0', forceXMLVersion: true });
+    const parser = new SaxesParser({ xmlns: namespaceAware, defaultXMLVersion: '1.0', forceXMLVersion: true,
+      // Called only for a prefix without a declaration. The root tag is checked on opentag.
+      resolvePrefix: (prefix: string) => {
+        if (prefix !== 'xsi' || elements.length) return undefined;
+        undeclaredXsi = true;
+        return xsiNamespace;
+      } });
     parser.on('error', () => { throw new Failure('XML0002', parser.position); });
     parser.on('xmldecl', declaration => { if (declaration.version !== '1.0') throw new Failure('XML0004', tokenStart); });
     parser.on('doctype', () => { throw new Failure('XML0004', tokenStart); });
@@ -171,6 +184,10 @@ export function parseXml(content: string, sourcePath: string, options?: XmlParse
       return { qualifiedName, localName: metadata.local, prefix: metadata.prefix || null, namespaceUri: metadata.uri || null };
     }
     parser.on('opentag', tag => {
+      const tolerated = undeclaredXsi && !elements.length;
+      if (tolerated && [tag.name, ...Object.keys(tag.attributes)].some(name => name.startsWith('xsi:') && name !== toleratedAttribute)) {
+        throw new Failure('XML0002', parser.position);
+      }
       if (stack.length >= 256) throw new Failure('XML0003', tokenStart);
       count(tokenStart);
       const match = /^<([^ \t\r\n/>]+)/u.exec(original.slice(tokenStart, tokenEnd));
@@ -198,6 +215,10 @@ export function parseXml(content: string, sourcePath: string, options?: XmlParse
         if (mapped.value !== expected) throw new Failure('XML0005', valueStart);
         attributes.push({ name: name(qualified, typeof backend === 'object' && 'uri' in backend ? backend : undefined),
           nameSource: source(begin, nameEnd), value: mapped, source: source(begin, ++cursor) });
+        if (tolerated && qualified === toleratedAttribute) {
+          warnings.push({ code: 'XML0006', severity: 'warning', source: source(begin, nameEnd),
+            message: 'The undeclared xsi prefix of the root schemaLocation attribute was accepted.' });
+        }
       }
       const index = elements.length;
       elements.push({ name: name(tag.name, 'uri' in tag ? tag as { local: string; prefix: string; uri: string } : undefined),
@@ -251,7 +272,7 @@ export function parseXml(content: string, sourcePath: string, options?: XmlParse
     }
     parser.close();
     if (stack.length || !elements.length) throw new Failure('XML0005', 0);
-    return { schemaVersion: 1, complete: true, elements, text, diagnostics: [] };
+    return { schemaVersion: 1, complete: true, elements, text, diagnostics: warnings };
   } catch (error) {
     return error instanceof Failure ? failed(error.code, error.offset) :
       failed(error instanceof RangeError ? 'XML0003' : 'XML0005', tokenStart);

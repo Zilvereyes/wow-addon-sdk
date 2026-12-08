@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { createLuaWorker } from './lua-worker-client.mjs';
 import { createXmlWorker } from './xml-worker-client.mjs';
 import { readBoundedFile } from './read-bounded-file.mjs';
+import { expectedXmlWarnings } from './selected-source-syntax-validation.mjs';
 import { XML_PROVIDER_ADDON_ID, validateXmlProviderProfile, verifyXmlProvider } from './xml-provider-validation.mjs';
 import { validateXmlInlineProfile, verifyXmlInlineLua } from './xml-inline-lua-validation.mjs';
 import { parseToc } from '@wow-addon/toc-parser';
@@ -628,7 +629,7 @@ if (xmlEnabled) {
     assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
     assert.equal(result.schemaVersion, 1);
     assert.equal(typeof result.complete, 'boolean');
-    assert.equal(result.complete, result.diagnostics.length === 0);
+    assert.equal(result.complete, result.diagnostics.every(diagnostic => diagnostic.code === 'XML0006'));
     assert.ok(Array.isArray(result.elements) && Array.isArray(result.text));
     const starts = [0], lengths = [];
     const breaks = /\r\n|\r|\n/gu;
@@ -661,6 +662,7 @@ if (xmlEnabled) {
       return metrics;
     }
     assert.ok(result.elements.length > 0);
+    assert.deepEqual(result.diagnostics, expectedXmlWarnings(result.elements));
     let records = result.elements.length + result.text.length, decodedUnits = 0;
     function mapped(value, attribute, cdata = false) {
       assert.equal(typeof value.value, 'string');
@@ -819,8 +821,8 @@ if (xmlEnabled) {
           codes = new Set();
           const diagnosticsByCode = {};
           for (const diagnostic of result.diagnostics) {
-            assert.ok(['XML0001', 'XML0002', 'XML0003', 'XML0004', 'XML0005'].includes(diagnostic.code));
-            assert.equal(diagnostic.severity, 'error');
+            assert.ok(['XML0001', 'XML0002', 'XML0003', 'XML0004', 'XML0005', 'XML0006'].includes(diagnostic.code));
+            assert.equal(diagnostic.severity, diagnostic.code === 'XML0006' ? 'warning' : 'error');
             codes.add(diagnostic.code);
             diagnosticsByCode[diagnostic.code] = (diagnosticsByCode[diagnostic.code] ?? 0) + 1;
           }

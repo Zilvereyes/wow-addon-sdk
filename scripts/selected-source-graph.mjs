@@ -70,7 +70,8 @@ export async function analyzeSelectedSources(request, host) {
     else if (result.language === 'lua') append(result.result.diagnostics);
     else {
       append(result.syntax.diagnostics);
-      if (result.provider) append(result.provider.diagnostics);
+      // The provider repeats the parser's XML0006 warning.
+      if (result.provider) append(result.provider.diagnostics.filter(diagnostic => diagnostic.code !== 'XML0006'));
       for (const inline of result.inline) {
         if (inline.analysis) append(inline.analysis.diagnostics);
         if (inline.mapping) append(inline.mapping.diagnostics);

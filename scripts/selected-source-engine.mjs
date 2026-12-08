@@ -277,7 +277,7 @@ export async function traceSelectedSources(context, host, {keepXmlSyntax = true,
     const providerBlocked = result.language === 'xml' && result.syntax.complete && result.provider?.complete !== true;
     const partialInline = result.language === 'xml' && result.inline.some(row => row.status !== 'analyzed' || row.analysis?.complete !== true);
     return {verdict: !rejected, blocked: rejected || providerBlocked,
-      complete: !rejected && !providerBlocked && !partialInline && diagnostics.length === 0};
+      complete: !rejected && !providerBlocked && !partialInline && diagnostics.every(row => row.code === 'XML0006')};
   }
   async function load(sourcePath, group, variantId, conditions) {
     const value = file(sourcePath, group);

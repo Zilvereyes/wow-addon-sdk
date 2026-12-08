@@ -1,6 +1,7 @@
 /** Tooling-only checks. No corpus text, paths, names or messages are reported. */
 import assert from 'node:assert/strict';
 import {buildSourceLineIndex} from './source-line-index.mjs';
+import {expectedXmlWarnings} from './selected-source-syntax-validation.mjs';
 
 export const XML_PROVIDER_ADDON_ID = 'corpus-xml';
 const roles = ['roots', 'frameElements', 'includeElements', 'scriptElements', 'handlerContainers', 'handlerElements'];
@@ -40,7 +41,7 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
   assert.equal(result.schemaVersion, 1);
   assert.equal(typeof result.complete, 'boolean');
   for (const key of ['frames', 'references', 'scripts', 'declarations', 'diagnostics']) assert.ok(Array.isArray(result[key]));
-  assert.equal(result.complete, result.diagnostics.length === 0);
+  assert.equal(result.complete, result.diagnostics.every(diagnostic => diagnostic.code === 'XML0006'));
   assert.equal(syntax.complete, true);
   const {starts, lengths} = sourceLines ?? buildSourceLineIndex(content);
   const metrics = { frameCandidates: 0, declarations: 0, references: 0, inlineChunks: 0, inlineHandlers: 0,
@@ -70,7 +71,10 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
   const codes = new Set(), warningSources = new Set();
   const sourceIdentity = source => JSON.stringify([source.file, source.range.start.line, source.range.start.column,
     source.range.end.line, source.range.end.column]);
-  for (const diagnostic of result.diagnostics) {
+  // The parser's own warning comes first and is counted with the syntax result, not again here.
+  const syntaxWarnings = result.diagnostics.filter(diagnostic => diagnostic.code === 'XML0006');
+  const providerDiagnostics = result.diagnostics.slice(syntaxWarnings.length);
+  for (const diagnostic of providerDiagnostics) {
     assert.ok(ownKeys(diagnostic, ['code', 'severity', 'message', 'source']));
     assert.ok(['XUI0001', 'XUI0002', 'XUI0003', 'XUI0004'].includes(diagnostic.code));
     assert.equal(diagnostic.severity, diagnostic.code === 'XUI0004' ? 'warning' : 'error');
@@ -85,6 +89,7 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
     return { outcome: codes.has('XUI0003') ? 'resource' : 'backend', metrics };
   }
   const elements = syntax.elements;
+  assert.deepEqual(syntaxWarnings, expectedXmlWarnings(elements));
   const matches = (element, role) => policy[role].some(selector => selector.namespaceUri === element.name.namespaceUri &&
     selector.localName === element.name.localName);
   const attribute = (element, name) => element.attributes.find(value => value.name.namespaceUri === null && value.name.localName === name)?.value ?? null;
