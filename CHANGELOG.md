@@ -4,6 +4,12 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Literal names in `_G` (issue #77 A–D; `@wow-addon/lua-analysis` behavior change)
+
+- `analyzeLua()` treats `_G.Foo` and `_G["Foo"]` like `Foo`. Assignments and `function _G.Foo()` give a declaration, and reads give no `LUA0004` warning. One `local _G = _G` directly in the source is treated as the same table if the name `_G` has no other meaning there.
+- Reads with a computed name, such as `_G[name]`, no longer give `LUA0004`. Assignments with a computed name and other uses of `_G` still do, and so do functions such as `setfenv`, also through `_G`.
+- Files that previously had only supported uses of `_G` are now `complete`, and their direct declarations are no longer `unknown`. After `local _G = _G`, each unsupported use has its own warning. No types, exports or codes change.
+
 ### List affected files in the corpus check (repository tooling, SDK packages unchanged)
 
 - Add the option `--list-problems` to `scripts/inspect-addon-corpus.mjs`. It adds `problems`, which names each file with a parser error or a blocked check, and `omittedProblems`, which counts entries beyond the first 1,000. Without the option, the report still contains no file names.

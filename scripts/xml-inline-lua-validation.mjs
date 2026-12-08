@@ -106,9 +106,8 @@ export function verifyLuaProjection(analysis, body, context, decodedSourcePath,
     if (conditioned) assert.deepEqual(declaration.conditions, association.conditions);
     assert.equal(declaration.kind, 'lua-global');
     assert.ok(declaration.activationState === activation || declaration.activationState === 'unknown');
-    if (context.kind === 'function-body') {
-      assert.equal(declaration.activationState, 'unknown'); assert.equal(context.parameters.includes(declaration.name), false);
-    }
+    // A parameter name is still a valid global name when it is written through _G.
+    if (context.kind === 'function-body') assert.equal(declaration.activationState, 'unknown');
     const [begin, end] = source(declaration.source);
     assert.equal(body.value.slice(begin, end), declaration.name);
   }

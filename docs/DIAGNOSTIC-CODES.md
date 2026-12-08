@@ -74,6 +74,8 @@ These fixed messages do not echo policy/argument values. Root issue sources and 
 | `LUA0004` | warning | Dynamic environment/code access outside the supported lexical projection |
 | `LUA0005` | error | Backend failure or unavailable validated AST projection |
 
+`LUA0004` is not reported for literal names in `_G`, such as `_G.Foo`, or for reads such as `_G[name]`. See [the rules for `_G`](DESIGN-LUA-ANALYSIS.md#lexical-provider-semantics).
+
 All error results contain zero declarations, including an otherwise valid prefix before a syntax failure. Dynamic-environment warnings retain supported occurrences with static unknown activation and complete=false. Supported flow/function assignments can independently be unknown without a warning; analysis completeness is not runtime availability. Messages are fixed and do not echo raw source/backend errors. Original UTF-16 source points/ranges are retained; invalid API arguments without a usable path retain an empty file string rather than a fabricated filename. Tooling encoding/worker/read/input preflight failures have separate aggregate reasons and are not counted as completed syntax verdicts.
 
 ## v0.5.0 XML syntax
