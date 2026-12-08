@@ -488,3 +488,41 @@ test('--list-problems excludes problems found only by the XML provider or inline
   assert.ok(report.failures.includes('xml-inline-lua-missing-context'));
   assert.deepEqual(report.problems, ['Encoding.xml not fully checked: xml-invalid-utf8']);
 }));
+
+test('--include-large-files gives the same report as the two explicit limits', () => fixture(root => {
+  fs.writeFileSync(path.join(root, 'Large.toc'), '#'.repeat(8 * 1024 * 1024 + 1));
+  fs.writeFileSync(path.join(root, 'Large.lua'), ' '.repeat(8 * 1024 * 1024) + 'DB=1');
+  // This size passes every byte limit but is above the standard Lua text limit.
+  fs.writeFileSync(path.join(root, 'Medium.lua'), ' '.repeat(1024 * 1024) + 'DB=1');
+  fs.writeFileSync(path.join(root, 'Encoding.lua'), Buffer.concat([Buffer.from('-- '), Buffer.from([0xE9]), Buffer.from('\nlocal x = = 5')]));
+  const common = ['--lua-analysis', '--xml-analysis', '--list-problems'];
+  assert.deepEqual(inspect(root, ...common).report.problems, [
+    'Large.toc not fully checked: oversized-toc',
+    'Encoding.lua not fully checked: lua-invalid-utf8',
+    'Large.lua not fully checked: oversized-lua',
+    'Medium.lua not fully checked: lua-input-limit',
+  ]);
+  const simple = inspect(root, ...common, '--include-large-files');
+  assert.deepEqual(simple.report.problems, ['Encoding.lua:2 error LUA0002: Invalid syntax under the Lua 5.1 profile.']);
+  assert.deepEqual(simple.report.parsed, { toc: 1, lua: 3, xml: 0 });
+  const explicit = inspect(root, ...common, '--lua-input-profile', 'corpus-files', '--max-file-bytes', '33554432');
+  assert.deepEqual([simple.status, simple.report], [explicit.status, explicit.report]);
+  // The limit itself does not move: a larger file is still reported as not checked.
+  fs.truncateSync(path.join(root, 'Large.toc'), 32 * 1024 * 1024 + 1);
+  assert.equal(inspect(root, '--lua-analysis', '--list-problems', '--include-large-files').report.problems[0], 'Large.toc not fully checked: oversized-toc');
+}));
+
+test('--include-large-files requires Lua analysis and cannot be repeated or combined with the limits it sets', () => fixture(root => {
+  fs.writeFileSync(path.join(root, 'Seed.toc'), '#');
+  const option = '--include-large-files', profile = ['--lua-input-profile', 'corpus-files'], bytes = ['--max-file-bytes', '8388608'];
+  for (const args of [[option], ['--xml-analysis', option], ['--lua-analysis', option, option],
+    ['--lua-analysis', option, ...profile], ['--lua-analysis', ...profile, option],
+    ['--lua-analysis', option, ...bytes], ['--lua-analysis', ...bytes, option]]) {
+    const result = inspect(root, ...args);
+    assert.deepEqual([result.status, result.stdout], [2, ''], args.join(' '));
+    assert.match(result.stderr, /^Usage: .*\[--include-large-files\]/u);
+  }
+  for (const args of [['--lua-analysis', option], [option, '--lua-analysis', '--max-entries', '5']]) {
+    assert.equal(inspect(root, ...args).status, 0, args.join(' '));
+  }
+}));

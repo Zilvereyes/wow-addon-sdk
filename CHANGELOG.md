@@ -4,6 +4,11 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### One option for large files in the corpus check (issue #81 A–D; repository tooling, SDK packages unchanged)
+
+- Add the option `--include-large-files` to `scripts/inspect-addon-corpus.mjs`. It means exactly `--lua-input-profile corpus-files --max-file-bytes 33554432`, requires `--lua-analysis` and cannot be combined with those two options. The defaults do not change.
+- Both READMEs and the local testing guide use the option in the command for a whole AddOns folder.
+
 ### Undeclared `xsi` on the XML root (issue #76 A–D; `@wow-addon/xml-parser` and `@wow-addon/xml-analysis` behavior change)
 
 - `parseXml()` accepts an undeclared `xsi` prefix on the root attribute `xsi:schemaLocation`. The result is complete and has the new warning `XML0006`. It was previously rejected with `XML0002`. Classic Era 1.15.9 (build 71313) loads such files.

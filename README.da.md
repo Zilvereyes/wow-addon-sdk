@@ -118,10 +118,12 @@ Se på `diagnostics` til sidst i resultatet. Er den tom, blev der ikke fundet pr
 ### En hel AddOns-mappe
 
 ```powershell
-node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis --list-problems
+node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis --include-large-files --list-problems
 ```
 
-Kommandoen finder alle `.toc`-, `.lua`- og `.xml`-filer i mappen og ændrer ingenting. Meget store filer bliver talt med, men ikke tjekket. En stor mappe kan tage et par minutter.
+Kommandoen finder alle `.toc`-, `.lua`- og `.xml`-filer i mappen og ændrer ingenting. En stor mappe kan tage et par minutter.
+
+`--include-large-files` tjekker også store filer og Lua-filer, der er gemt i et ældre tekstformat end UTF-8. De største filer kan bruge op til cirka 2 GB hukommelse. Uden indstillingen bruger kontrollen mindre hukommelse, men springer de filer over. Filer over 32 MiB bliver stadig sprunget over.
 
 Se på `problems` til sidst i resultatet. Her står de filer, der har fejl, og de filer, der ikke kunne tjekkes helt:
 
