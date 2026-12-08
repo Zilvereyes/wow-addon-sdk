@@ -118,10 +118,12 @@ Look at `diagnostics` at the end of the result. If it is empty, no problems were
 ### A whole AddOns folder
 
 ```powershell
-node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis --list-problems
+node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis --include-large-files --list-problems
 ```
 
-This looks for every `.toc`, `.lua` and `.xml` file in the folder and changes nothing. Very large files are counted but not checked. A big folder can take a few minutes.
+This looks for every `.toc`, `.lua` and `.xml` file in the folder and changes nothing. A big folder can take a few minutes.
+
+`--include-large-files` also checks large files, and Lua files saved in an older text format than UTF-8. The largest files can use up to about 2 GB of memory. Without the option, the check uses less memory but skips those files. Files above 32 MiB are still skipped.
 
 Look at `problems` at the end of the result. It lists the files with errors and the files that could not be fully checked:
 

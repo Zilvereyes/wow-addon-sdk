@@ -20,7 +20,7 @@ npm run test:corpus -- '<local-Classic-Era-AddOns-directory>' --require-all-pars
 ## List the affected files
 
 ```powershell
-node scripts/inspect-addon-corpus.mjs '<local-AddOns-directory>' --lua-analysis --xml-analysis --list-problems
+node scripts/inspect-addon-corpus.mjs '<local-AddOns-directory>' --lua-analysis --xml-analysis --include-large-files --list-problems
 ```
 
 `--list-problems` adds two fields at the end of the report. Everything else in the report, and the exit code, stays the same.
@@ -28,7 +28,15 @@ node scripts/inspect-addon-corpus.mjs '<local-AddOns-directory>' --lua-analysis 
 - `problems` has one line for each TOC, Lua or XML parser error, with the path relative to the AddOns directory, the one-based line, the code and the message. A file that was blocked without such an error gets one line, `not fully checked`, with the reason. Warnings, skipped links, unreadable directories and problems found only by the optional XML provider or inline Lua stages are not listed.
 - `omittedProblems` counts the problems beyond the first 1,000.
 
-Add `--lua-input-profile corpus-files --max-file-bytes 33554432` to check most large Lua files too. The list names installed AddOns, so keep it private and publish only the default aggregate report.
+`--include-large-files` means exactly `--lua-input-profile corpus-files --max-file-bytes 33554432` and gives the same report:
+
+- TOC and Lua files up to 32 MiB are read. The limits for XML files do not change.
+- Lua files get the larger parser limits, and files that are not UTF-8 are checked too.
+- The Lua worker can use up to 2 GiB of heap memory, and a run can take longer.
+
+The option requires `--lua-analysis`. It cannot be repeated or combined with either of the two options it replaces. Without it, the default limits apply. Files above a limit are listed as `not fully checked` or with `LUA0003`.
+
+The list names installed AddOns, so keep it private and publish only the default aggregate report.
 
 ## What the default inventory run checks
 

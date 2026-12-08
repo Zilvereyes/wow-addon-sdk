@@ -22,6 +22,8 @@ let listProblems = false;
 let luaEnabled = false;
 let xmlEnabled = false;
 let luaInputProfile = null;
+let includeLargeFiles = false;
+let explicitFileBytes = false;
 let selectionProfilePath = null;
 let conditionProfilePath = null;
 let resolutionProfilePath = null;
@@ -34,6 +36,11 @@ while (args.length && valid) {
   if (flag === '--list-problems') {
     if (listProblems) { valid = false; break; }
     listProblems = true;
+    continue;
+  }
+  if (flag === '--include-large-files') {
+    if (includeLargeFiles) { valid = false; break; }
+    includeLargeFiles = true;
     continue;
   }
   if (flag === '--lua-analysis') {
@@ -86,10 +93,17 @@ while (args.length && valid) {
   const value = args.shift();
   if (!value || !/^[1-9][0-9]*$/u.test(value) || !Number.isSafeInteger(Number(value))) { valid = false; break; }
   limits[flag] = Number(value);
+  if (flag === '--max-file-bytes') explicitFileBytes = true;
+}
+if (includeLargeFiles) {
+  // One option for both limits. An explicit limit as well would be ambiguous.
+  if (luaInputProfile !== null || explicitFileBytes) valid = false;
+  luaInputProfile = 'corpus-files';
+  limits['--max-file-bytes'] = 32 * 1024 * 1024;
 }
 if (!valid || (luaInputProfile !== null && !luaEnabled) || (xmlProviderProfilePath !== null && !xmlEnabled) ||
     (xmlInlineProfilePath !== null && (!xmlEnabled || xmlProviderProfilePath === null))) {
-  console.error('Usage: node scripts/inspect-addon-corpus.mjs <AddOns-directory> [--max-entries N] [--max-file-bytes N] [--lua-analysis] [--lua-input-profile corpus-files] [--xml-analysis] [--xml-provider-profile <JSON-file>] [--xml-inline-lua-profile <JSON-file>] [--require-all-parsers] [--list-problems] [--selection-profile <JSON-file>] [--condition-profile <JSON-file>] [--resolution-profile <JSON-file>]');
+  console.error('Usage: node scripts/inspect-addon-corpus.mjs <AddOns-directory> [--max-entries N] [--max-file-bytes N] [--lua-analysis] [--include-large-files] [--lua-input-profile corpus-files] [--xml-analysis] [--xml-provider-profile <JSON-file>] [--xml-inline-lua-profile <JSON-file>] [--require-all-parsers] [--list-problems] [--selection-profile <JSON-file>] [--condition-profile <JSON-file>] [--resolution-profile <JSON-file>]');
   process.exit(2);
 }
 
