@@ -25,7 +25,7 @@ node scripts/inspect-addon-corpus.mjs '<local-AddOns-directory>' --lua-analysis 
 
 `--list-problems` adds two fields at the end of the report. Everything else in the report, and the exit code, stays the same.
 
-- `problems` has one line for each TOC, Lua or XML parser error, with the path relative to the AddOns directory, the one-based line, the code and the message. A file that was blocked without such an error gets one line, `not fully checked`, with the reason. Warnings, skipped links, unreadable directories and errors found only by the optional XML provider or inline Lua stages are not listed.
+- `problems` has one line for each TOC, Lua or XML parser error, with the path relative to the AddOns directory, the one-based line, the code and the message. A file that was blocked without such an error gets one line, `not fully checked`, with the reason. Warnings, skipped links, unreadable directories and problems found only by the optional XML provider or inline Lua stages are not listed.
 - `omittedProblems` counts the problems beyond the first 1,000.
 
 Add `--lua-input-profile corpus-files --max-file-bytes 33554432` to check most large Lua files too. The list names installed AddOns, so keep it private and publish only the default aggregate report.

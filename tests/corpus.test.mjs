@@ -475,3 +475,16 @@ test('--list-problems is bounded and empty when nothing is wrong', () => fixture
   assert.equal(report.omittedProblems, 5);
   assert.equal(report.diagnosticsByCode.TOC0001, 1005);
 }));
+
+test('--list-problems excludes problems found only by the XML provider or inline Lua stages', () => fixture(root => {
+  fs.writeFileSync(path.join(root, 'Seed.toc'), '#');
+  // Valid XML whose OnLoad handler has no context in the profile below.
+  fs.writeFileSync(path.join(root, 'Context.xml'), '<Ui><Frame><Scripts><OnLoad>A=1</OnLoad></Scripts></Frame></Ui>');
+  fs.writeFileSync(path.join(root, 'Encoding.xml'), Buffer.from([0x3C, 0xE9]));
+  const profile = path.join(root, 'inline.json');
+  fs.writeFileSync(profile, JSON.stringify({ schemaVersion: 1, chunkContext: { kind: 'chunk' }, handlers: [] }));
+  const { report } = inspect(root, '--xml-analysis', '--xml-provider-profile', path.resolve('examples/xml-provider-profile.json'),
+    '--xml-inline-lua-profile', profile, '--list-problems');
+  assert.ok(report.failures.includes('xml-inline-lua-missing-context'));
+  assert.deepEqual(report.problems, ['Encoding.xml not fully checked: xml-invalid-utf8']);
+}));

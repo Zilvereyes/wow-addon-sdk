@@ -177,7 +177,9 @@ function listErrors(diagnostics) {
 const fail = (reason, partial = false) => {
   failures.add(reason); incomplete ||= partial;
   // One line per blocked file; an error already listed for the file explains it better.
-  if (partial && currentFile !== null && !currentFileListed) listProblem(null, `not fully checked: ${reason}`);
+  // The optional XML stages report their own failures in addition to any parser failure.
+  const optionalStage = reason.startsWith('xml-provider-') || reason.startsWith('xml-inline-lua-');
+  if (partial && !optionalStage && currentFile !== null && !currentFileListed) listProblem(null, `not fully checked: ${reason}`);
 };
 let discoveryComplete = false;
 const failDiscovery = (reason, partial = true) => { discoveryComplete = false; fail(reason, partial); };
