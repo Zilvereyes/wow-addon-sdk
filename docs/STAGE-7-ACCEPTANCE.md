@@ -106,6 +106,26 @@ The verdict is again **accepted with known deviations**, with the same deviation
 
 A read-only check with this XML policy found no other handler body in the selected files. The 337 self-closing elements and the `OnClick` on a plain `Frame` described above are still included in the total.
 
+### Repeat with TOC section headings as comments — 2026-12-08
+
+Issue #10 changed `parseToc()`: [a `##` line without a colon is a comment unless it starts with a known field name](DIAGNOSTIC-CODES.md). All 20 `TOC0001` errors in the earlier runs were such headings. The full run was repeated at `f4c3d8556e521e0a4989f830b5471f09a75b07c6` with the same profiles. The six TOC entries were removed from the private list of known deviations, and the other 23 entries were unchanged.
+
+The verdict is again **accepted with known deviations**: one `LUA0002`, 21 `XML0002` and the TOC above the read limit. The run's own status is still `failed`. It took 442.1 s.
+
+A selected TOC with an error is not followed to its files. Two selected TOCs had only heading errors, so their sources are analyzed for the first time:
+
+| Item | Previous run (`3d90eaf`) | This run |
+| --- | ---: | ---: |
+| TOC files accepted / rejected | 256 / 6 | 262 / 0 |
+| Lua files accepted / rejected | 4,185 / 1 | 4,327 / 1 |
+| XML files accepted / rejected | 677 / 21 | 717 / 21 |
+| References resolved / inactive | 4,886 / 73 | 5,068 / 79 |
+| Inline Lua bodies analyzed | 1,087 of 1,087 | 1,178 of 1,178 |
+| Inline Lua lexically incomplete | 26 | 38 |
+| `LUA0004` warnings in Lua files / inline Lua | 5,886 / 43 | 5,958 / 59 |
+| Groups in the resolver / blocked | 92 / 20 | 94 / 18 |
+| Declarations with unknown availability | 3,234 of 4,596 | 4,100 of 5,595 |
+
 The sections below describe earlier runs. Their failed verdicts are unchanged.
 
 <a id="review-sequence"></a>

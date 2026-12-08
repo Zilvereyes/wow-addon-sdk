@@ -30,8 +30,8 @@ test('XML controls: well-formed documents give no diagnostic', () => {
   for (const content of ['<Ui/>', '<Ui><A x="1">&amp;</A></Ui>']) assert.deepEqual(codes(parseXml(content, 'Authored.xml')), []);
 });
 
-test('TOC0001 causes: a heading line without a directive colon and a directive line without one are errors', () => {
-  assert.deepEqual(codes(parseToc('## Title: A\n## Section Heading\n', 'Authored.toc')), ['TOC0001']);
+test('TOC0001 cause: a known field without its colon is an error, and a section heading is not', () => {
+  assert.deepEqual(codes(parseToc('## Title: A\n## Section Heading\n', 'Authored.toc')), []);
   assert.deepEqual(codes(parseToc('## Title A\n', 'Authored.toc')), ['TOC0001']);
 });
 

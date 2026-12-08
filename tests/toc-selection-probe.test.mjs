@@ -79,9 +79,8 @@ test('probe generation produces a complete hashed matrix without asserting obser
     const expected = expectedTocs.get(item.path);
     if (expected) {
       const parsed = parseToc(bytes.toString('utf8'), item.path);
-      // The heading case deliberately captures current strict parser diagnostics.
-      if (expected.id === 'Headings') assert.equal(parsed.diagnostics.filter(d => d.code === 'TOC0001').length, 2);
-      else assert.deepEqual(parsed.diagnostics, [], item.path);
+      assert.deepEqual(parsed.diagnostics, [], item.path);
+      if (expected.id === 'Headings') assert.equal(parsed.entries.filter(entry => entry.kind === 'comment').length, 2);
       assert.deepEqual(parsed.metadata.interfaceVersions, ['11508']);
       assert.deepEqual(parsed.metadata.files, [expected.marker], item.path);
       const markerText = readProbeFile(out, `${expected.folder}/${expected.marker}`).toString('utf8');

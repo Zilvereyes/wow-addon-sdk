@@ -4,6 +4,11 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### TOC section headings are comments (issue #10; `@wow-addon/toc-parser` behavior change)
+
+- `parseToc()` returns a nonempty `##` line with no colon and no square bracket, such as `## Core ##`, as a `comment` entry. It previously returned an `invalid` entry and a `TOC0001` error.
+- A line that starts with a known field name but has no colon, such as `## SavedVariables MyDB`, remains `invalid` with `TOC0001`. Its message is now `Missing colon after TOC field <name>`. Other malformed lines are unchanged. No types or exports change.
+
 ### Owner-specific inline handler contexts (issue #11 A–D; private tooling, SDK packages unchanged)
 
 - Add the optional field `owner` to a handler row in the private inline Lua profile. A row for the exact owner element is used before a row without `owner`. Without either, the body is still skipped and reported as missing context. Profiles without the field keep their behavior and normalized shape.

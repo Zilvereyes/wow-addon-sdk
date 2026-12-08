@@ -60,13 +60,42 @@ test('dotted ordinary directive names and malformed conditions remain errors wit
   }
 });
 
-test('nonempty double-hash annotations retain existing strict diagnostics in this focused fix', () => {
-  for (const line of ['## MissingColon', '## section heading', '## XML',
-    '## Synthetic phase ##', '## Synthetic phase -- ordering note ##', '## synthetic phase files']) {
+// Classic Era 1.15.9 build 71313 ignored these forms; see docs/TOC-SELECTION-CLIENT-PROBE.md.
+test('nonempty double-hash headings without a colon are comments and hide nothing after them', () => {
+  for (const line of ['## Core', '##Core', '## section heading', '## XML', '## Synthetic phase ##', '### Synthetic phase',
+    '## Synthetic phase -- ordering note ##', '## NamedInHeading.lua', '## Titles and fonts', '## SavedVariablesHelper files', '## Title-bar files', '## Æøå 🧪']) {
+    const input = `﻿${line}\r\n## SavedVariables: DB\r\nCore.lua`, parsed = parseToc(input, 'Synthetic/Heading.toc');
+    assert.deepEqual(parsed.diagnostics, [], line);
+    assert.deepEqual(parsed.entries.map(entry => entry.kind), ['comment', 'directive', 'file'], line);
+    assert.equal(parsed.entries[0].raw, `﻿${line}`);
+    assert.deepEqual(parsed.entries[0].source.range, {start: {line: 0, column: 0}, end: {line: 0, column: line.length + 1}});
+    assert.deepEqual(parsed.metadata.files, ['Core.lua']);
+    assert.deepEqual(parsed.metadata.customMetadata, {});
+    assert.deepEqual(listGlobals(buildTocGlobalRegistry([parsed.metadata])), ['DB']);
+  }
+});
+
+test('a known field without its colon stays an error and never becomes metadata', () => {
+  for (const name of ['SavedVariables', 'SavedVariablesPerCharacter', 'LoadSavedVariablesFirst', 'Interface', 'Title', 'Title-deDE', 'Notes', 'Notes-frFR',
+    'Author', 'Version', 'Dependencies', 'RequiredDeps', 'OptionalDeps', 'LoadOnDemand', 'LoadWith', 'LoadManagers', 'DefaultState',
+    'AllowLoad', 'AllowLoadGameType', 'X-Fixture-2.7-Module', 'savedvariables', 'x-fixture']) {
+    for (const line of [`## ${name} MustNotLeak`, `##${name}`, `## ${name}\tMustNotLeak`, `## ${name}=MustNotLeak`]) {
+      const parsed = parseToc(line, 'Synthetic/MissingColon.toc');
+      assert.deepEqual(parsed.diagnostics.map(d => [d.severity, d.code, d.message]), [['error', 'TOC0001', `Missing colon after TOC field ${name}`]], line);
+      assert.deepEqual(parsed.diagnostics[0].source, parsed.entries[0].source);
+      assert.equal(parsed.entries[0].kind, 'invalid');
+      assert.deepEqual(parsed.metadata.directives, []);
+      assert.deepEqual(parsed.metadata.customMetadata, {});
+      assert.deepEqual(listGlobals(buildTocGlobalRegistry([parsed.metadata]), { includeConditional: true }), []);
+    }
+  }
+});
+
+test('unreadable double-hash lines with a colon or bracket keep the general error', () => {
+  for (const line of ['## Section heading: files', '### Section: files', '## Section [AllowLoad yes]', '## SavedVariables [AllowLoad yes] MustNotLeak', '## Section ]', '## : value']) {
     const parsed = parseToc(line, 'Synthetic/Strict.toc');
-    assert.ok(parsed.diagnostics.some(d => d.code === 'TOC0001'), line);
+    assert.deepEqual(parsed.diagnostics.map(d => [d.code, d.message]), [['TOC0001', 'Expected ## Directive: Value']], line);
     assert.equal(parsed.entries[0].kind, 'invalid');
-    assert.deepEqual(parsed.metadata.directives, []);
     assert.deepEqual(listGlobals(buildTocGlobalRegistry([parsed.metadata]), { includeConditional: true }), []);
   }
 });
