@@ -262,7 +262,7 @@ export function analyzeLua(content: string, sourcePath: string, options: LuaAnal
         if (!isGlobalTable(target.base)) continue;
         writes.add(target);
         const literal = literalName(target as SyntaxNode);
-        if (literal !== undefined && !environmentNames.has(literal.name)) found.push({ ...literal, direct: direct.has(node) });
+        if (literal !== undefined) found.push({ ...literal, direct: direct.has(node) });
         continue;
       }
       if (target.type !== 'Identifier' || target.isLocal === true) continue;

@@ -48,7 +48,7 @@ The global table `_G` follows the [rules approved in issue #77](https://github.c
 | `_G.Foo`, `_G["Foo"]` or `_G[name]` that is only read | No declaration and no warning |
 | `local _G = _G` directly in the file or handler body | The local is treated as the same table, if that source does not bind or assign the name `_G` anywhere else |
 | `_G[name] = 1`, `_G` on its own or with `:`, assignment to `_G` itself | `LUA0004` |
-| `_G.setfenv` and the other names in the next paragraph, also as `_G["setfenv"]` | `LUA0004` |
+| `_G.setfenv` and the other names in the next paragraph, also as `_G["setfenv"]` | `LUA0004`; an assignment also gives a declaration, as `setfenv = nil` does |
 
 A literal name is a plain identifier that is not a Lua keyword. In brackets, it must be a quoted string without escapes. Any other key counts as computed. A computed read can return a function such as `setfenv`; that is not detected.
 

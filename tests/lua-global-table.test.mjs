@@ -68,7 +68,9 @@ test('functions that change the environment are also found through _G', () => {
   for (const name of ['_G', 'getfenv', 'setfenv', 'load', 'loadstring', 'dofile', 'require']) {
     warned(`DB = 1; local f = _G.${name}`, ['_G']);
     warned(`DB = 1; local f = _G["${name}"]`, ['_G']);
-    warned(`DB = 1; _G.${name} = nil`, ['_G']);
+    // The same declarations as for a plain assignment, plus the warning.
+    for (const write of [`_G.${name} = nil`, `_G["${name}"] = nil`, `function _G.${name}() end`]) warned(`DB = 1; ${write}`, ['_G'], ['DB', name]);
+    warned(`DB = 1; ${name} = nil`, [name], ['DB', name]);
   }
   warned('_G.A = 1; setfenv(1, {})', ['setfenv'], ['A']);
 });
