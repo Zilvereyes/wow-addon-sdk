@@ -17,7 +17,8 @@ const observed = {
   OnEnter: 'self, motion', OnLeave: 'self, motion', OnEvent: 'self, event', OnUpdate: 'self, elapsed',
   OnMouseDown: 'self, button', OnDragStart: 'self, button', OnMouseUp: 'self, button, upInside', OnMouseWheel: 'self, delta',
   OnKeyDown: 'self, key', OnKeyUp: 'self, key', OnChar: 'self, text', OnSizeChanged: 'self, w, h', OnTextChanged: 'self, userInput',
-  OnCursorChanged: 'self, x, y, w, h, context', OnVerticalScroll: 'self, offset', OnStop: 'self, requested',
+  OnCursorChanged: 'self, x, y, w, h, context', OnVerticalScroll: 'self, offset',
+  OnPlay: 'self', OnPause: 'self', OnLoop: 'self, loopState', OnStop: 'self, requested',
   'OnValueChanged on Slider': 'self, value, userInput', 'OnValueChanged on StatusBar': 'self, value',
   'OnFinished on AnimationGroup': 'self, requested', 'OnFinished on Alpha': 'self',
 };

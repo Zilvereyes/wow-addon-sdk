@@ -2,7 +2,7 @@
 
 An inline Lua body in an XML handler such as `<OnMouseUp>` runs inside a function that the client creates. The names of that function's parameters are locals in the body. The SDK analyzes such a body only when the caller supplies those names and says whether `...` is allowed. [The earlier comparison](REVIEW-HANDLER-CONTEXT-EVIDENCE.md) found candidates in a historical client model and selected none of them, because they were not bound to the intended Classic Era version.
 
-This page records what one Classic Era client showed on 2026-12-07: version `1.15.9`, build `71313`, interface `11509`. The user ran three self-authored probes. The results were read from the probes' saved variables, and the last two runs were also checked against their chat output.
+This page records what one Classic Era client showed on 2026-12-07 and 2026-12-08: version `1.15.9`, build `71313`, interface `11509`. The user ran four self-authored probes. The results were read from the probes' saved variables. The second and third runs were also checked against their chat output, and the fourth gave the same result after `/reload`.
 
 ## Method
 
@@ -42,6 +42,8 @@ The second frame tests `...`. `GetScript` returned a function for `OnEvent` and 
 | `OnVerticalScroll` | self, offset | no |
 | `OnValueChanged` on `Slider` | self, value, userInput | no |
 | `OnValueChanged` on `StatusBar` | self, value | no |
+| `OnPlay`, `OnPause` | self | no |
+| `OnLoop` | self, loopState | no |
 | `OnStop` | self, requested | no |
 | `OnFinished` on `AnimationGroup` | self, requested | no |
 | `OnFinished` on `Alpha` | self | no |
@@ -64,14 +66,22 @@ A row for the exact owner is used first, then a row without `owner`. If neither 
 
 The first two probes covered 71 pairs of owner type and handler. The third added `OnFinished` on `AnimationGroup` and `Alpha`, `OnStop` on `AnimationGroup`, and `OnDoubleClick` on `Button`. Apart from `OnValueChanged` and `OnFinished`, every handler tested on more than one owner type had the same parameters on each. `OnClick` on a plain `Frame` could not be read; the client raised an error for that script type.
 
+The fourth probe covered animations:
+
+- `AnimationGroup` with `OnLoad`, `OnPlay`, `OnPause`, `OnLoop`, `OnStop`, `OnFinished` and `OnUpdate`.
+- `Alpha`, `Animation`, `FlipBook`, `LineScale`, `LineTranslation`, `Path`, `Rotation`, `Scale`, `TextureCoordTranslation`, `Translation` and `VertexColor` with the same handlers except `OnLoop`.
+
+All 11 animation elements had the same parameters as `Alpha`. Only `OnFinished` differed between them and `AnimationGroup`. None of these handlers accepted `...`; the client's log had a compile error for each body that used it.
+
 ## Spelling
 
 The client treated an element named `Onload`, with a lowercase `l`, as `OnLoad` on `Frame` and `GameTooltip`: `GetScript("OnLoad")` returned its body, with the parameter `self`. The SDK compares names exactly, so a caller must list this spelling itself. No other spelling was tested.
 
 ## Limits
 
-- Among animation elements, only `AnimationGroup` and `Alpha` were tested, and `OnStop` only on `AnimationGroup`. `OnPlay`, `OnPause` and `OnLoop` were not tested.
-- This is evidence from one client build. Other builds, game versions and untested owner types need their own observation.
+- `OnLoop` was tested only on `AnimationGroup`. Animation elements that are not listed above were not tested.
+- The animations were never played.
+- This is evidence from one client build. Other builds, game versions and untested owner types need their own observation. Retail and the other Classic versions were [left out](https://github.com/Zilvereyes/wow-addon-sdk/issues/82#issuecomment-7533590647).
 - The probe called the handlers itself. It shows the locals of the compiled body, not when the client calls a handler or which values it passes.
 - `debuglocals` was given six values after `self`. A handler with more parameters than that would not be fully described.
 - The SDK has no built-in handler table. These contexts remain explicit caller input, and nothing here adds a default or a generic fallback.
