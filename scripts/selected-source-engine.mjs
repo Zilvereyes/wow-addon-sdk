@@ -2,6 +2,7 @@
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {getGraphRequest} from './selected-source-context.mjs';
+import {TOC_BYTES} from './selected-source-toc-limits.mjs';
 import {createGraphBudget, graphHostBudget, GraphBudgetError} from './selected-source-budget.mjs';
 import {normalizeGraphPath} from './selected-source-profile.mjs';
 import {selectGraphToc, openGraphReference} from './selected-source-selection.mjs';
@@ -239,7 +240,7 @@ export async function traceSelectedSources(context, host, {keepXmlSyntax = true,
     budget.check();
     if (!value.valid) throw failure('read');
     if (textCache.has(value.sourcePath)) {const cached = textCache.get(value.sourcePath); textCache.delete(value.sourcePath); textCache.set(value.sourcePath, cached); return cached;}
-    const maximum = value.language === 'toc' ? 8 * 1024 * 1024 : value.language === 'xml' ? 4 * 1024 * 1024 :
+    const maximum = value.language === 'toc' ? TOC_BYTES : value.language === 'xml' ? 4 * 1024 * 1024 :
       (request.luaInputProfile === 'corpus-files' ? 128 : 4) * 1024 * 1024;
     let bound = maximum, reservation = 0;
     if (!shared) {bound = Math.min(bound, budget.remainingReadBytes() - 1); if (bound < 1) throw new GraphBudgetError('readBytes');
@@ -264,7 +265,7 @@ export async function traceSelectedSources(context, host, {keepXmlSyntax = true,
     } finally {
       host.releaseHandoff?.(read);
     }
-    const maximumUnits = value.language === 'toc' ? 8 * 1024 * 1024 : value.language === 'lua' && request.luaInputProfile === 'corpus-files' ? 32 * 1024 * 1024 : 1024 * 1024;
+    const maximumUnits = value.language === 'toc' ? TOC_BYTES : value.language === 'lua' && request.luaInputProfile === 'corpus-files' ? 32 * 1024 * 1024 : 1024 * 1024;
     if (content.length > maximumUnits) throw failure('resource');
     return cache(value, content);
   }

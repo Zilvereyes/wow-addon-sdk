@@ -16,7 +16,7 @@
 The [approved rule](https://github.com/Zilvereyes/wow-addon-sdk/issues/11#issuecomment-7487497176) (A–E, 2026-12-07) allows Stage 7 to be accepted with known deviations:
 
 - The run status does not change. Acceptance is a separate verdict, `accepted-with-known-deviations`, and is never reported as `passed`.
-- Only `TOC0001`, `LUA0002`, `XML0002` and a TOC above the 8 MiB read limit can be known deviations. Technical failures, changed sources, incomplete discovery, unresolved references and resolver issues cannot.
+- Only `TOC0001`, `LUA0002`, `XML0002` and a TOC above the read limit can be known deviations. The limit is 16 MiB; it was 8 MiB in the runs recorded below. Technical failures, changed sources, incomplete discovery, unresolved references and resolver issues cannot.
 - The private list must match the run exactly. A new error, a changed file or a stale entry rejects the run.
 - Groups without a selected TOC, warnings, missing handler context and unknown availability keep the run from being `passed`. They are reported as coverage limits and do not block acceptance.
 

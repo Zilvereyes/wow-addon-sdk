@@ -3,10 +3,10 @@
  */
 import {createHash} from 'node:crypto';
 import {normalizeGraphPath} from './selected-source-profile.mjs';
+import {TOC_BYTES} from './selected-source-toc-limits.mjs';
 
 const CODE_BY_LANGUAGE = {toc: 'TOC0001', lua: 'LUA0002', xml: 'XML0002'};
 const SIZE = 'toc-size-limit', CAUSES = [...Object.values(CODE_BY_LANGUAGE), SIZE];
-const TOC_BYTES = 8 * 1024 * 1024; // The engine's fixed TOC read limit.
 const portable = value => value.replaceAll('\\', '/');
 const fold = value => value.replace(/[A-Z]/gu, letter => letter.toLowerCase());
 const exact = (value, fields) => value !== null && typeof value === 'object' && !Array.isArray(value) &&

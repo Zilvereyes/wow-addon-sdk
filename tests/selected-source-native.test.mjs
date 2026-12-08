@@ -491,11 +491,14 @@ test('an oversized joint post-read frame preserves separate checks',async()=>{
 });
 
 test('oversized TOC identity keeps the read limit and every containment, link and change check',()=>fixture(async root=>{
-  const name=path.join('Demo','Large.toc'),content=Buffer.alloc(8*1024*1024+1,35),outside=fs.mkdtempSync(path.join(path.resolve(os.tmpdir()),'wow-sdk-graph-outside-'));
+  const name=path.join('Demo','Large.toc'),content=Buffer.alloc(16*1024*1024+1,35),outside=fs.mkdtempSync(path.join(path.resolve(os.tmpdir()),'wow-sdk-graph-outside-'));
   fs.writeFileSync(path.join(root,name),content);fs.writeFileSync(path.join(outside,'Large.toc'),content);
   const host=await createGraphFileHost(root,context());
   try{
-    await assert.rejects(host.readSource(name,8*1024*1024),/graph-native-input/u);
+    const edge=path.join('Demo','Edge.toc');fs.writeFileSync(path.join(root,edge),content.subarray(1));
+    assert.equal((await host.readSource(edge,16*1024*1024)).bytes.length,16*1024*1024);
+    await assert.rejects(host.readSource(name,16*1024*1024),/graph-native-input/u);
+    await assert.rejects(host.readSource(name,16*1024*1024+1),/graph-native-input/u);
     await assert.rejects(host.readSource(name,64*1024*1024),/graph-native-input/u);
     const found=await host.inspectOversizedToc(name);
     assert.deepEqual([found.byteLength,found.sha256,Object.hasOwn(found,'bytes')],[content.length,createHash('sha256').update(content).digest('hex'),false]);
