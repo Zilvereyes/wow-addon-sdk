@@ -8,7 +8,7 @@
 
 Det er et sæt byggeklodser til programmører, skrevet i TypeScript. Det er ikke selv en AddOn, og du skal ikke installere det i spillet.
 
-> **Status:** tidlig udgave, version 0.7.0. Den virker, men funktionerne kan stadig ændre sig før version 1.0. Den er ikke udgivet på npm, så du henter den fra GitHub.
+> **Status:** tidlig udgave, version 0.8.0. Den virker, men funktionerne kan stadig ændre sig før version 1.0. Den er ikke udgivet på npm, så du henter den fra GitHub.
 
 **På denne side:** [Hvad er det?](#hvad-er-det) · [Er det noget for mig?](#er-det-noget-for-mig) · [Prøv det](#prøv-det-på-5-minutter) · [Tjek din egen AddOn](#tjek-din-egen-addon) · [Brug det i kode](#brug-det-i-din-egen-kode) · [Hvad det ikke gør](#hvad-det-ikke-gør) · [Problemer](#almindelige-problemer) · [Ordliste](#ordliste)
 
@@ -151,7 +151,7 @@ Listen viser, hvilke AddOns du har. Udelad `--list-problems`, hvis du vil dele r
 
 ## Brug det i din egen kode
 
-Denne del er til dig, der kan lidt JavaScript. Pakkerne er ikke på npm endnu, så det er lettest at eksperimentere inde i SDK'ets mappe.
+Denne del er til dig, der kan lidt JavaScript. Det er lettest at eksperimentere inde i SDK'ets mappe.
 
 Lav en fil med navnet `my-first-check.mjs` ved siden af `package.json`:
 
@@ -194,6 +194,28 @@ MyAddon/Frame.xml:1 error XML0002: Invalid XML syntax or namespace constraints.
 ```
 
 De tre fejl er et manglende kolon, et lighedstegn for meget og et `<Frame>`, der aldrig bliver lukket. Alle koder er forklaret i [oversigten over problemkoder](docs/DIAGNOSTIC-CODES.md) (på engelsk).
+
+### Installér det i dit eget projekt
+
+Pakkerne er ikke på npm, så du installerer dem fra filer:
+
+1. Åbn [udgivelsen v0.8.0](https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.8.0), og hent alle otte `.tgz`-filer.
+2. Læg dem i en mappe med navnet `sdk-packages` i dit projekt, ved siden af din `package.json`. Behold mappen, for npm bruger filerne igen senere.
+3. Åbn en terminal i dit projekt, og installér dem alle på én gang. De har brug for hinanden, så én fil alene virker ikke.
+
+I PowerShell:
+
+```powershell
+npm install (Get-ChildItem sdk-packages/*.tgz).FullName
+```
+
+På macOS eller Linux:
+
+```bash
+npm install ./sdk-packages/*.tgz
+```
+
+Har du brugt en tidligere version, så læs [hvad der er ændret fra 0.7 til 0.8](docs/MIGRATION-v0.7-to-v0.8.md) (på engelsk).
 
 ### Pakkerne
 

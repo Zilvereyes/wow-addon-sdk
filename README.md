@@ -8,7 +8,7 @@
 
 It is a set of building blocks for programmers, written in TypeScript. It is not an AddOn, and you do not install it in the game.
 
-> **Status:** early preview, version 0.7.0. It works, but its functions may still change before version 1.0. It is not published on npm, so you download it from GitHub.
+> **Status:** early preview, version 0.8.0. It works, but its functions may still change before version 1.0. It is not published on npm, so you download it from GitHub.
 
 **On this page:** [What is it?](#what-is-it) · [Is it for me?](#is-it-for-me) · [Try it](#try-it-in-5-minutes) · [Check your own AddOn](#check-your-own-addon) · [Use it in code](#use-it-in-your-own-code) · [What it does not do](#what-it-does-not-do) · [Problems](#common-problems) · [Word list](#word-list)
 
@@ -151,7 +151,7 @@ The list shows which AddOns you have. Leave out `--list-problems` if you want to
 
 ## Use it in your own code
 
-This part is for people who know a little JavaScript. The packages are not on npm yet, so the easiest way to experiment is inside the SDK folder.
+This part is for people who know a little JavaScript. The easiest way to experiment is inside the SDK folder.
 
 Create a file named `my-first-check.mjs` next to `package.json`:
 
@@ -194,6 +194,28 @@ MyAddon/Frame.xml:1 error XML0002: Invalid XML syntax or namespace constraints.
 ```
 
 [Diagnostic codes](docs/DIAGNOSTIC-CODES.md) explains every code.
+
+### Install it in your own project
+
+The packages are not on npm, so you install them from files:
+
+1. Open the [v0.8.0 release](https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.8.0) and download all eight `.tgz` files.
+2. Put them in a folder named `sdk-packages` inside your project, next to your `package.json`. Keep the folder, because npm uses the files again later.
+3. Open a terminal in your project and install them all at once. They need each other, so one file alone does not work.
+
+In PowerShell:
+
+```powershell
+npm install (Get-ChildItem sdk-packages/*.tgz).FullName
+```
+
+On macOS or Linux:
+
+```bash
+npm install ./sdk-packages/*.tgz
+```
+
+If you used an earlier version, read [what changed from 0.7 to 0.8](docs/MIGRATION-v0.7-to-v0.8.md).
 
 ### The packages
 

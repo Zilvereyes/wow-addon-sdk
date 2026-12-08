@@ -16,6 +16,8 @@ v0.6.0 adds the approved explicit-policy XML fact provider. `analyzeXml(text, so
 
 v0.7.0 implements approved inline Lua A–E with explicit chunk and function-body contexts in `analyzeLua`, disjoint original-source sidecars from `mapXmlValueRanges`, and opt-in corpus composition through a separate context profile. Parameters are explicit locals. Five new beta exports bring the eight-package surface to 78 (16 runtime, 62 type-only). See the [migration and runnable example](MIGRATION-v0.6-to-v0.7.md).
 
+v0.8.0 is the first version with package files, as a GitHub pre-release. It changes some TOC, Lua and XML results but no types or exports. See the [migration guide](MIGRATION-v0.7-to-v0.8.md).
+
 PR #30 implements private tooling for traversal from the selected TOC, supervised parsing of referenced Lua and XML, and resolution with original source positions. The first full runs did not finish within the operation limit. Later runs did, and a full run was [accepted with known deviations](STAGE-7-ACCEPTANCE.md) on 2026-12-07. See the [implementation plan](IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) and [corpus evidence](REVIEW-SELECTED-SOURCE-CORPUS.md).
 
 See also the [v0.1 → v0.2 migration guide](MIGRATION-v0.1-to-v0.2.md).
@@ -47,7 +49,7 @@ Those capabilities belong to separately versioned future adapters and analysis p
 
 ## Roadmap
 
-The source versions up to `0.7.0` are finished.
+The versions up to `0.8.0` are finished. Versions `0.3.0` to `0.7.0` exist only as source code.
 
 | Version | Content |
 | --- | --- |
@@ -59,19 +61,20 @@ The source versions up to `0.7.0` are finished.
 | `0.5.0` | Approved XML syntax and original-source decoded mappings; opt-in read-only corpus transport |
 | `0.6.0` | Approved explicit-policy XML fact provider and mapped inline bodies |
 | `0.7.0` | Explicit inline Lua contexts, disjoint source mapping and opt-in corpus composition |
-| After `0.7.0` | Private tooling for the selected-source reference graph, [accepted with known deviations](STAGE-7-ACCEPTANCE.md). Later changes are in the [changelog](../CHANGELOG.md). |
+| `0.8.0` | Literal names in `_G`, TOC headings as comments, reports of skipped XML handlers and undeclared `xsi`. Private tooling for the selected-source reference graph, [accepted with known deviations](STAGE-7-ACCEPTANCE.md). |
 
 The remaining work is in GitHub issues. [#89](https://github.com/Zilvereyes/wow-addon-sdk/issues/89) gives an overview and a suggested order.
 
 | Open work | Issue |
 | --- | --- |
-| Decide if and how to publish `0.7.0` | [#86](https://github.com/Zilvereyes/wow-addon-sdk/issues/86) |
 | More evidence from the game client | [#82](https://github.com/Zilvereyes/wow-addon-sdk/issues/82) |
 | Adapter for missing files and wrong upper/lower case in paths | [#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83) |
 | Adapter for Lua Language Server | [#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84) |
 | `$parent` names and inherited XML templates | [#79](https://github.com/Zilvereyes/wow-addon-sdk/issues/79) |
 | WoW API names for each game version | [#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85) |
 | `1.0.0`: **Consumer API Stability**, SemVer guarantees | [#87](https://github.com/Zilvereyes/wow-addon-sdk/issues/87) |
+
+Publishing on npm is [postponed](https://github.com/Zilvereyes/wow-addon-sdk/issues/86#issuecomment-7532774868) until someone needs it or `1.0.0` is closer.
 
 The following is not planned, because no concrete need has been described. A new issue can be opened if one appears.
 
