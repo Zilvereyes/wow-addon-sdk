@@ -67,7 +67,6 @@ The remaining work is in GitHub issues. [#89](https://github.com/Zilvereyes/wow-
 
 | Open work | Issue |
 | --- | --- |
-| More evidence from the game client | [#82](https://github.com/Zilvereyes/wow-addon-sdk/issues/82) |
 | Adapter for missing files and wrong upper/lower case in paths | [#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83) |
 | Adapter for Lua Language Server | [#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84) |
 | `$parent` names and inherited XML templates | [#79](https://github.com/Zilvereyes/wow-addon-sdk/issues/79) |

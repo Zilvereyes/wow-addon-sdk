@@ -33,7 +33,7 @@ It records an unknown frame candidate, an unopened file reference and two inline
 
 An XML profile does not say which parameters a handler has. To analyze inline Lua, the caller also supplies a separate context profile with the parameters and whether `...` is allowed. A handler without a context is skipped and reported. The [migration to v0.7](MIGRATION-v0.6-to-v0.7.md) has a self-written example.
 
-[Client probes](HANDLER-CONTEXT-CLIENT-PROBE.md) on Classic Era 1.15.9 (build 71313) recorded the parameters of the tested handlers. The [limits](HANDLER-CONTEXT-CLIENT-PROBE.md#limits) list what was not tested, and [#82](https://github.com/Zilvereyes/wow-addon-sdk/issues/82) tracks the remaining questions. The SDK has no built-in handler table.
+[Client probes](HANDLER-CONTEXT-CLIENT-PROBE.md) on Classic Era 1.15.9 (build 71313) recorded the parameters of the tested handlers. The [limits](HANDLER-CONTEXT-CLIENT-PROBE.md#limits) list what was not tested. The SDK has no built-in handler table.
 
 ## Format and results
 

@@ -1,6 +1,6 @@
 # Synthetic client evidence for TOC selection
 
-The explicit-policy selector can be implemented under the user's v0.3.1 approval. A built-in WoW loader policy still needs independent evidence. This staging-only generator prepares eight authored scenarios without asserting their winners or modifying a game installation.
+The explicit-policy selector can be implemented under the user's v0.3.1 approval. A built-in WoW loader policy still needs independent evidence. This staging-only generator prepares eight authored scenarios without asserting their winners or modifying a game installation. [One Classic Era build has been tested](#follow-up-toc-variants-and-lookup-order-2026-12-08).
 
 ```powershell
 # Parent directory must already exist; output directory must be new.
@@ -77,7 +77,7 @@ The user supplied chat output from a third self-authored probe on Classic Era ve
 | `<Script file="ParentOnly\ScriptParent.lua"/>` | Parent of the XML directory | Not loaded |
 | `<Include file="ParentOnly\IncludeLuaParent.lua"/>` | Parent of the XML directory | Not loaded |
 
-On this build, the alternate base was the AddOn root and not the parent of the XML directory, for both Script and Include. The two-candidate loader probe reported its XML-directory markers in the same login, with no root markers. The XML-directory-first order is therefore observed on the same build, but with different references. These are observations of one client build.
+On this build, the alternate base was the AddOn root and not the parent of the XML directory, for both Script and Include. The two-candidate loader probe reported its XML-directory markers in the same login, with no root markers. The XML-directory-first order is therefore observed on the same build, but with different references. These are observations of one client build. [A later test](#follow-up-toc-variants-and-lookup-order-2026-12-08) used the same references.
 
 ### Follow-up: lines without a colon (2026-12-07)
 
@@ -93,9 +93,50 @@ The user ran a fourth self-authored probe on Classic Era version `1.15.9`, build
 
 On this build, none of the tested `##` lines without a colon had an effect, and loading continued after them. Other field names were not tested without a colon. [The parser rule](DIAGNOSTIC-CODES.md) reads such lines as comments unless they start with a known field name.
 
-The generated suffix/heading scenarios above remain a separate probe. Copying them into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
+### Follow-up: TOC variants and lookup order (2026-12-08)
+
+The user ran the eight generated scenarios and three more self-authored AddOns on Classic Era version `1.15.9`, build `71313`, interface `11509`, project `2`. The results were read from a saved file. They were the same after login and after `/reload`, and the TOC results agreed with the chat output. All AddOns in the test were reported as loaded.
+
+The generator's ready manifest had the SHA-256 `8de365142425bebcc15b3c759c5d9f4bf336fd40af195d3466c55d8a231816a8`. Afterwards, lines that save the result were added to each marker file, so those files differ from the hashes in the manifest. The TOC files were not changed. The game mode was not recorded, and other AddOns were installed.
+
+Each TOC scenario gave exactly one marker:
+
+| Scenario | Candidates | Loaded |
+| --- | --- | --- |
+| EraAll | Vanilla, Classic, unsuffixed | Vanilla |
+| EraFamily | Classic, unsuffixed | Classic |
+| EraSpecific | Vanilla, unsuffixed | Vanilla |
+| MainlineAll | Standard, Mainline, unsuffixed | unsuffixed |
+| MainlineFamily | Mainline, unsuffixed | unsuffixed |
+| Unsuffixed | unsuffixed | unsuffixed |
+| FutureFallback | SDKFuture, unsuffixed | unsuffixed |
+| Headings | unsuffixed | unsuffixed |
+
+On this build, `_Vanilla` was used before `_Classic`, and `_Classic` before the file without a suffix. `_Mainline`, `_Standard` and the invented suffix were not used when a file without a suffix existed.
+
+The three other AddOns had identical copies of `Deep\Er\Probe.xml`, with a Script, an Include of a Lua file and an Include of an XML file. Only the location of the targets differed:
+
+| Existing targets | Loaded for all three references |
+| --- | --- |
+| XML directory and AddOn root | XML directory only |
+| XML directory | XML directory |
+| AddOn root | AddOn root |
+
+On this build, the client used the target in the XML directory when it existed, and otherwise the one in the AddOn root. This is now observed with the same references on the same build.
+
+Not tested:
+
+- AddOns where no TOC file has a matching suffix and no file without a suffix exists
+- Other suffixes, other spellings of a suffix, and TOC files with another interface number
+- Retail and the other Classic versions. They were not available and were [left out](https://github.com/Zilvereyes/wow-addon-sdk/issues/82#issuecomment-7533590647).
+
+The SDK still has no built-in loader policy. The caller supplies the order of suffixes and the lookup rules.
+
+## Running the generated scenarios again
+
+Copying the generated scenarios into an installation and enabling them requires a separate explicit user decision. Run only in a suitable test environment after checking the ready manifest and confirming the current Interface version. Preserve existing AddOns and avoid replacing folders with the same names.
 
 For a reproducible suffix-policy run, record the manifest digest, exact client product/version/build/Interface, game mode, enabled probe folders, emitted markers and any load errors. The unsuffixed control must load; an absent marker alone does not distinguish a precedence rule from a disabled/outdated/erroring AddOn. Multiple markers for one case or a failed control are unresolved evidence. Restart the client between any approved fixture changes so cached TOC discovery cannot be confused with a fresh load. Retain observation and inference separately.
 
-The generator and its outputs are covered by Node integration checks: deterministic manifests/hashes, matching TOC/marker references, expected cases, output refusal and no AddOns writes. Native Lua syntax validation is not available in the current local toolchain; no Lua execution or game-loader conformance is claimed. The parser reads the two headings in the Headings case as comments.
+The generator and its outputs are covered by Node integration checks: deterministic manifests/hashes, matching TOC/marker references, expected cases, output refusal and no AddOns writes. These checks do not run Lua or the game. The only client results are the ones recorded above. The parser reads the two headings in the Headings case as comments.
 

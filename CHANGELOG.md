@@ -4,7 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
-No changes yet.
+### More evidence from Classic Era (issue #82 A–D; documentation and tests, SDK packages unchanged)
+
+- Record which TOC file Classic Era 1.15.9 (build 71313) loads when several variants exist, and where it looks first for a file that an XML file refers to.
+- Record the parameters of `OnPlay`, `OnPause` and `OnLoop`, and of the handlers on 11 animation elements. Other game versions were not tested.
 
 ## [0.8.0] - 2026-12-08
 
