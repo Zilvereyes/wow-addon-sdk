@@ -4,6 +4,13 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Undeclared `xsi` on the XML root (issue #76 A–D; `@wow-addon/xml-parser` and `@wow-addon/xml-analysis` behavior change)
+
+- `parseXml()` accepts an undeclared `xsi` prefix on the root attribute `xsi:schemaLocation`. The result is complete and has the new warning `XML0006`. It was previously rejected with `XML0002`. Classic Era 1.15.9 (build 71313) loads such files.
+- Every other undeclared prefix is still `XML0002`. `{ namespaceAware: false }` does not change.
+- `analyzeXml()` passes the warning on and does not become incomplete because of it. A complete result can therefore have a diagnostic, so check `complete` or `severity` instead of the number of diagnostics.
+- Use the two packages from the same release. An earlier `analyzeXml()` gives `XUI0002` for a file with this warning. No types or exports change.
+
 ### Report skipped XML handlers (issue #78 A–D; `@wow-addon/xml-analysis` behavior change)
 
 - `analyzeXml()` gives an `XUI0004` warning and `complete: false` when it skips a handler because the policy does not list its name. It also does so for a handler container whose owner is not a listed frame element. Both were previously skipped without a diagnostic.

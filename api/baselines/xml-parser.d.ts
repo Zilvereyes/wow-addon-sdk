@@ -59,6 +59,9 @@ export interface XmlParseResult {
  * Reject DTDs and XML 1.1; never execute source or resolve external entities.
  * Input is bounded to 1 Mi UTF-16 units before indexing, 50,000 combined
  * element/attribute/text/mapping records, depth 256 and 2 Mi decoded units.
+ * With namespaces enabled, an undeclared xsi prefix is accepted only on the root
+ * attribute xsi:schemaLocation. It gives an XML0006 warning and the result stays
+ * complete.
  * Every failure returns empty projections and fixed diagnostics. Native getters
  * are caller code; only the documented option is consumed, once. Returned
  * records are owned per call (readonly types do not imply runtime freezing).

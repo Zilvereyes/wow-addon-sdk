@@ -117,7 +117,8 @@ function copySource(source: SourceReference): SourceReference {
  * Output: 50,000 fact/declaration/condition/value-cell/mapping records total.
  * Input/backend/resource failures expose no partial facts; XUI0004 warnings
  * preserve independent facts with complete=false. They include handlers that
- * are skipped because the policy does not list their name or owner.
+ * are skipped because the policy does not list their name or owner. An XML0006
+ * warning from the XML parser is passed on and does not change completeness.
  * Returned nested records are independently owned, not runtime frozen. Inline
  * bodies are not parsed as Lua.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
@@ -207,6 +208,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
     if (inner[0] < outer[0] || inner[1] > outer[1]) throw new Failure('XUI0002');
   }
   let syntax: XmlParseResult;
+  const syntaxWarnings: Diagnostic[] = [];
   try {
     syntax = parseXml(content, file);
     // Validate the consumed syntax seam before projecting anything from it.
@@ -218,17 +220,21 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
       XML0001: 'Invalid XML parse input projection.', XML0002: 'Invalid XML syntax or namespace constraints.',
       XML0003: 'XML parse resource limit exceeded.', XML0004: 'XML declaration or DTD is forbidden by the XML profile.',
       XML0005: 'XML backend projection is unavailable.',
+      XML0006: 'The undeclared xsi prefix of the root schemaLocation attribute was accepted.',
     };
     const diagnostics: Diagnostic[] = [];
     for (const d of syntax.diagnostics) {
       const code = own(d, 'code');
-      if (typeof code !== 'string' || !Object.hasOwn(xmlMessages, code) || own(d, 'severity') !== 'error' ||
+      const severity = code === 'XML0006' ? 'warning' : 'error';
+      if (typeof code !== 'string' || !Object.hasOwn(xmlMessages, code) || own(d, 'severity') !== severity ||
           own(d, 'message') !== xmlMessages[code]) throw new Failure('XUI0002');
-      bounds(own(d, 'source'));
-      diagnostics.push({ code, severity: 'error', message: xmlMessages[code]!, source: copySource(d.source) });
+      const range = bounds(own(d, 'source'));
+      if (severity === 'warning' && (syntaxWarnings.length || content.slice(...range) !== 'xsi:schemaLocation')) throw new Failure('XUI0002');
+      (severity === 'warning' ? syntaxWarnings : diagnostics).push(
+        { code, severity, message: xmlMessages[code]!, source: copySource(d.source) });
     }
     if (!syntax.complete) {
-      if (syntax.elements.length || syntax.text.length || !diagnostics.length) throw new Failure('XUI0002');
+      if (syntax.elements.length || syntax.text.length || !diagnostics.length || syntaxWarnings.length) throw new Failure('XUI0002');
       return empty(diagnostics);
     }
     if (diagnostics.length || !syntax.elements.length) throw new Failure('XUI0002');
@@ -332,7 +338,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
 
   try {
     const frames: XmlFrameCandidate[] = [], references: XmlFileReference[] = [], scripts: XmlInlineScript[] = [];
-    const declarations: GlobalDeclaration[] = [], diagnostics: Diagnostic[] = [];
+    const declarations: GlobalDeclaration[] = [], diagnostics: Diagnostic[] = syntaxWarnings;
     let records = 0;
     const count = () => { if (++records > 50000) throw new Failure('XUI0003'); };
     const matches = (element: XmlElement, role: typeof roles[number]) => policy[role].has(key(element.name.namespaceUri, element.name.localName));
@@ -406,7 +412,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         warning(element);
       }
     }
-    return { schemaVersion: 1, complete: diagnostics.length === 0, frames, references, scripts, declarations, diagnostics };
+    return { schemaVersion: 1, complete: diagnostics.every(d => d.code === 'XML0006'), frames, references, scripts, declarations, diagnostics };
   } catch (error) { return failed(error instanceof Failure && error.code === 'XUI0003' ? 'XUI0003' : 'XUI0002'); }
 }
 

@@ -87,8 +87,19 @@ All error results contain zero declarations, including an otherwise valid prefix
 | `XML0003` | error | Fixed input/record/depth/decoded-output or parser stack resource limit |
 | `XML0004` | error | DTD or XML declaration version forbidden by the XML 1.0 profile |
 | `XML0005` | error | Backend failure or unavailable validated source/value projection |
+| `XML0006` | warning | Undeclared `xsi` prefix accepted on the root attribute `xsi:schemaLocation` (added after v0.7.0) |
 
-Every XML error returns `complete=false`, `elements=[]` and `text=[]`, even when an earlier prefix was valid. Fixed messages never echo source text or backend error strings. The exact supplied path is preserved when usable; invalid paths retain an empty diagnostic file. Positions use original zero-based UTF-16 coordinates and exclusive ends; a point inside a CRLF is anchored at its CR. No diagnostic means syntax/provenance completeness, with no schema, FrameXML, global-declaration or loader-reachability guarantee.
+Every XML error returns `complete=false`, `elements=[]` and `text=[]`, even when an earlier prefix was valid. Fixed messages never echo source text or backend error strings. The exact supplied path is preserved when usable; invalid paths retain an empty diagnostic file. Positions use original zero-based UTF-16 coordinates and exclusive ends; a point inside a CRLF is anchored at its CR. No error means syntax/provenance completeness, with no schema, FrameXML, global-declaration or loader-reachability guarantee.
+
+`XML0006` is the only XML warning ([rules approved in issue #76](https://github.com/Zilvereyes/wow-addon-sdk/issues/76#issuecomment-7526662413)). A file that starts like this is read as if `xsi` were declared as `http://www.w3.org/2001/XMLSchema-instance`:
+
+```xml
+<Ui xsi:schemaLocation="http://www.blizzard.com/wow/ui/">
+```
+
+The result is complete and has all elements and text. The warning is on the attribute name. `analyzeXml()` passes it on and does not become incomplete because of it. To remove the warning, declare the prefix or remove the attribute.
+
+Every other undeclared prefix is still `XML0002`: other `xsi` attributes on the root, `xsi` on child elements or as an element prefix, and prefixes such as `foo`. A self-written probe showed that Classic Era 1.15.9 (build 71313) also loads files with undeclared prefixes in some of these places. The SDK accepts only the form found in real AddOns. With `{ namespaceAware: false }`, prefixes are not checked and there is no warning.
 
 In corpus tooling, `XML0002` and `XML0004` are completed rejected syntax/profile verdicts. `XML0003`, `XML0001` and `XML0005` are blocked resource/backend work and do not increment `parsed.xml`; transport encoding, read, worker and invariant failures also remain separate from syntax verdicts. The aggregate `profileRejected` counter is a subset of `rejected`. Full parsing remains false until the XML provider and loader reference graph exist. See [XML migration](MIGRATION-v0.4-to-v0.5.md).
 
@@ -101,7 +112,7 @@ In corpus tooling, `XML0002` and `XML0004` are completed rejected syntax/profile
 | `XUI0003` | error | Provider option/output resource limit |
 | `XUI0004` | warning | Unknown root, ambiguous recognized construct or skipped handler under explicit policy |
 
-XML syntax/profile errors retain their XML codes and owned source records. XUI0001–3 return empty fact arrays. XUI0004 preserves independently extracted facts with complete=false, for example invalid virtual spelling, missing Include target, empty file target or nested elements inside recognized inline code. Expected virtual templates, inherits and unresolved `$parent` names remain retained facts without manufactured globals. Messages are fixed and private backend/option strings never enter them.
+XML syntax/profile errors and the `XML0006` warning retain their XML codes and owned source records. XUI0001–3 return empty fact arrays. XUI0004 preserves independently extracted facts with complete=false, for example invalid virtual spelling, missing Include target, empty file target or nested elements inside recognized inline code. Expected virtual templates, inherits and unresolved `$parent` names remain retained facts without manufactured globals. Messages are fixed and private backend/option strings never enter them.
 
 `XUI0004` also reports handlers that the policy skips ([rules approved in issue #78](https://github.com/Zilvereyes/wow-addon-sdk/issues/78#issuecomment-7521552656)):
 

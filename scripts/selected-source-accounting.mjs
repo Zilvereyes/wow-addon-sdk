@@ -9,7 +9,7 @@ const APIS = ['parseToc', 'parseXml', 'analyzeLua', 'analyzeXml', 'mapXmlValueRa
 const DIAGNOSTICS = new Set([
   'TOC0001', 'TOC0002', 'TOC0003', 'TOC0004', 'TOC0005', 'TOC0006',
   'LUA0001', 'LUA0002', 'LUA0003', 'LUA0004', 'LUA0005',
-  'XML0001', 'XML0002', 'XML0003', 'XML0004', 'XML0005',
+  'XML0001', 'XML0002', 'XML0003', 'XML0004', 'XML0005', 'XML0006',
   'XUI0001', 'XUI0002', 'XUI0003', 'XUI0004', 'SV0001',
 ]);
 const GUARD_CODES = new Set(['CONDEVAL0001', 'CONDEVAL0002', 'CONDEVAL0003', 'CONDEVAL0004', 'CONDEVAL0005', 'CONDEVAL0006']);
@@ -92,7 +92,8 @@ function visitDiagnostics(analysis, visit) {
   if (analysis.language === 'lua') {for (const row of analysis.result.diagnostics) visit(row); return;}
   invariant(analysis.language === 'xml');
   for (const row of analysis.syntax.diagnostics) visit(row);
-  if (analysis.provider) for (const row of analysis.provider.diagnostics) visit(row);
+  // The provider repeats the parser's XML0006 warning, which is already visited above.
+  if (analysis.provider) for (const row of analysis.provider.diagnostics) if (row.code !== 'XML0006') visit(row);
   for (const body of analysis.inline) {
     if (body.analysis) for (const row of body.analysis.diagnostics) visit(row);
     if (body.mapping) for (const row of body.mapping.diagnostics) visit(row);
