@@ -116,8 +116,10 @@ function copySource(source: SourceReference): SourceReference {
  * 128 selectors per role, 256 conditions and 1,024 values per condition.
  * Output: 50,000 fact/declaration/condition/value-cell/mapping records total.
  * Input/backend/resource failures expose no partial facts; XUI0004 warnings
- * preserve independent facts with complete=false. Returned nested records are
- * independently owned, not runtime frozen. Inline bodies are not parsed as Lua.
+ * preserve independent facts with complete=false. They include handlers that
+ * are skipped because the policy does not list their name or owner.
+ * Returned nested records are independently owned, not runtime frozen. Inline
+ * bodies are not parsed as Lua.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */
@@ -395,10 +397,13 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         }
       }
       const parent = element.parentIndex === null ? undefined : syntax.elements[element.parentIndex];
-      if (matches(element, 'handlerElements') && parent && matches(parent, 'handlerContainers') &&
-          parent.parentIndex !== null && frameIndices.has(parent.parentIndex)) {
-        if (attribute(element, 'file') || children.has(i)) warning(element);
+      if (parent && matches(parent, 'handlerContainers') && parent.parentIndex !== null && frameIndices.has(parent.parentIndex)) {
+        // An unlisted name may hold Lua that this policy skips, so report it.
+        if (!matches(element, 'handlerElements') || attribute(element, 'file') || children.has(i)) warning(element);
         else body(element, i, 'handler');
+      } else if (matches(element, 'handlerContainers') && children.has(i) && !frameIndices.has(element.parentIndex!)) {
+        // Every handler in this container is skipped with its unlisted owner.
+        warning(element);
       }
     }
     return { schemaVersion: 1, complete: diagnostics.length === 0, frames, references, scripts, declarations, diagnostics };

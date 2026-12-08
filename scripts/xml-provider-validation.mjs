@@ -131,11 +131,11 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
     }
     const parent = element.parentIndex === null ? null : elements[element.parentIndex];
     const grandparent = parent?.parentIndex === null || parent?.parentIndex === undefined ? null : elements[parent.parentIndex];
-    if (matches(element, 'handlerElements') && parent && matches(parent, 'handlerContainers') &&
-        grandparent && grandparent.parentIndex !== null && matches(grandparent, 'frameElements')) {
-      if (attribute(element, 'file') !== null || children.has(index)) warning(element);
+    const ownedBy = owner => Boolean(owner) && owner.parentIndex !== null && matches(owner, 'frameElements');
+    if (parent && matches(parent, 'handlerContainers') && ownedBy(grandparent)) {
+      if (!matches(element, 'handlerElements') || attribute(element, 'file') !== null || children.has(index)) warning(element);
       else kind = 'handler';
-    }
+    } else if (matches(element, 'handlerContainers') && children.has(index) && !ownedBy(parent)) warning(element);
     if (kind) {
       let value = '';
       const mappings = [];

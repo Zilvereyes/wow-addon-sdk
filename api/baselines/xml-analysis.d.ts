@@ -63,8 +63,10 @@ export interface XmlAnalysisResult {
  * 128 selectors per role, 256 conditions and 1,024 values per condition.
  * Output: 50,000 fact/declaration/condition/value-cell/mapping records total.
  * Input/backend/resource failures expose no partial facts; XUI0004 warnings
- * preserve independent facts with complete=false. Returned nested records are
- * independently owned, not runtime frozen. Inline bodies are not parsed as Lua.
+ * preserve independent facts with complete=false. They include handlers that
+ * are skipped because the policy does not list their name or owner.
+ * Returned nested records are independently owned, not runtime frozen. Inline
+ * bodies are not parsed as Lua.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */

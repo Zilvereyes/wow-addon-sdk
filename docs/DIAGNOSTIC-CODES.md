@@ -99,9 +99,18 @@ In corpus tooling, `XML0002` and `XML0004` are completed rejected syntax/profile
 | `XUI0001` | error | Invalid caller text/path/policy/condition projection |
 | `XUI0002` | error | Unusable syntax backend projection or provider backend failure |
 | `XUI0003` | error | Provider option/output resource limit |
-| `XUI0004` | warning | Unknown root or ambiguous recognized construct under explicit policy |
+| `XUI0004` | warning | Unknown root, ambiguous recognized construct or skipped handler under explicit policy |
 
 XML syntax/profile errors retain their XML codes and owned source records. XUI0001–3 return empty fact arrays. XUI0004 preserves independently extracted facts with complete=false, for example invalid virtual spelling, missing Include target, empty file target or nested elements inside recognized inline code. Expected virtual templates, inherits and unresolved `$parent` names remain retained facts without manufactured globals. Messages are fixed and private backend/option strings never enter them.
+
+`XUI0004` also reports handlers that the policy skips ([rules approved in issue #78](https://github.com/Zilvereyes/wow-addon-sdk/issues/78#issuecomment-7521552656)):
+
+| Element | Reported source |
+| --- | --- |
+| In a recognized handler container on a recognized frame, but not in `handlerElements` | The element, also when it is empty |
+| A recognized handler container with child elements whose parent is not a recognized frame | The container, once |
+
+Names are compared exactly, so `<Onload>` is reported when only `OnLoad` is listed. Add the name or the frame type to the policy to include the Lua text. A policy without `handlerContainers` does not look for handlers and gives no such warning.
 
 Provider corpus validation requires each ambiguous element's exact warning source before committing any fact/map/diagnostic credit. Malformed projections are invariant failures; read, encoding, worker, resource and syntax rejection remain separate dispositions. Inline body facts are not Lua syntax verdicts. [Provider migration](MIGRATION-v0.5-to-v0.6.md) records the complete boundaries.
 
