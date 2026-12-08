@@ -118,12 +118,21 @@ Look at `diagnostics` at the end of the result. If it is empty, no problems were
 ### A whole AddOns folder
 
 ```powershell
-node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis
+node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis --list-problems
 ```
 
 This looks for every `.toc`, `.lua` and `.xml` file in the folder and changes nothing. Very large files are counted but not checked. A big folder can take a few minutes.
 
-The result contains **totals only**. It shows how many files have problems, but not which ones:
+Look at `problems` at the end of the result. It lists the files with errors and the files that could not be fully checked:
+
+```text
+MyAddon/Core.lua:2 error LUA0002: Invalid syntax under the Lua 5.1 profile.
+MyAddon/BigData.lua not fully checked: oversized-lua
+```
+
+The number after the file name is the line, **counted from 1** here. `LUA0003` means that a file is too large or complex for the check, not that it contains a mistake. Warnings are only counted, not listed.
+
+The rest of the result is totals:
 
 | In the result | Meaning |
 | --- | --- |
@@ -132,8 +141,11 @@ The result contains **totals only**. It shows how many files have problems, but 
 | `diagnosticsByCode` | How many times each problem code occurred; there is one list for each file type |
 | `status` | `passed`: everything was checked and no errors were found. `incomplete`: something could not be fully checked. `failed`: the check found errors it counts as failures. |
 | `failures` | Why the status is not `passed` |
+| `omittedProblems` | How many problems were left out of the list, which stops at 1,000 |
 
 `incomplete` and `failed` do not mean that the SDK is broken. They are common for a big folder, because published AddOns can contain mistakes, very large files or code that cannot be fully understood without running it. See [local AddOn testing](docs/LOCAL-CORPUS-TESTING.md) for all options.
+
+The list shows which AddOns you have. Leave out `--list-problems` if you want to share the result without file names.
 
 ## Use it in your own code
 

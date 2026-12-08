@@ -118,12 +118,21 @@ Se på `diagnostics` til sidst i resultatet. Er den tom, blev der ikke fundet pr
 ### En hel AddOns-mappe
 
 ```powershell
-node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis
+node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis --list-problems
 ```
 
 Kommandoen finder alle `.toc`-, `.lua`- og `.xml`-filer i mappen og ændrer ingenting. Meget store filer bliver talt med, men ikke tjekket. En stor mappe kan tage et par minutter.
 
-Resultatet indeholder **kun samlede tal**. Det viser, hvor mange problemer der er, men ikke hvilke filer de er i:
+Se på `problems` til sidst i resultatet. Her står de filer, der har fejl, og de filer, der ikke kunne tjekkes helt:
+
+```text
+MyAddon/Core.lua:2 error LUA0002: Invalid syntax under the Lua 5.1 profile.
+MyAddon/BigData.lua not fully checked: oversized-lua
+```
+
+Tallet efter filnavnet er linjen, som her **tælles fra 1**. `LUA0003` betyder, at en fil er for stor eller indviklet til kontrollen, ikke at der er en fejl i den. Advarsler bliver kun talt, ikke vist på listen.
+
+Resten af resultatet er samlede tal:
 
 | I resultatet | Betydning |
 | --- | --- |
@@ -132,8 +141,11 @@ Resultatet indeholder **kun samlede tal**. Det viser, hvor mange problemer der e
 | `diagnosticsByCode` | Hvor mange gange hver problemkode forekom; der er en liste for hver filtype |
 | `status` | `passed`: alt blev tjekket, og der blev ikke fundet fejl. `incomplete`: noget kunne ikke tjekkes helt. `failed`: der blev fundet fejl. |
 | `failures` | Hvorfor status ikke er `passed` |
+| `omittedProblems` | Hvor mange problemer der ikke er med på listen, som stopper ved 1.000 |
 
 `incomplete` og `failed` betyder ikke, at SDK'et er i stykker. De er almindelige for en stor mappe, fordi udgivne AddOns kan indeholde fejl, meget store filer eller kode, som ikke kan forstås helt uden at køre den. Se [test af lokale AddOns](docs/LOCAL-CORPUS-TESTING.md) (på engelsk) for alle muligheder.
+
+Listen viser, hvilke AddOns du har. Udelad `--list-problems`, hvis du vil dele resultatet uden filnavne.
 
 ## Brug det i din egen kode
 

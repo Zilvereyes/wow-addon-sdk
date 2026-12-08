@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### List affected files in the corpus check (repository tooling, SDK packages unchanged)
+
+- Add the option `--list-problems` to `scripts/inspect-addon-corpus.mjs`. It adds `problems`, which names each file with a parser error or a blocked check, and `omittedProblems`, which counts entries beyond the first 1,000. Without the option, the report still contains no file names.
+
 ### Corpus command on Windows (repository tooling, SDK packages unchanged)
 
 - `npm run test:corpus` on Windows accepts an AddOns directory whose path contains spaces. It previously failed with `unreadable-root` before reading any file. The build now runs in `pretest:corpus`, so npm's `--ignore-scripts` option skips it.
