@@ -19,7 +19,8 @@
     "api:extractor:local": "node scripts/run-api-extractor.mjs --local",
     "check:exports": "node scripts/check-public-exports.mjs",
     "check:packages": "node scripts/check-package-contents.mjs",
-    "test:corpus": "npm run build && node scripts/inspect-addon-corpus.mjs"
+    "pretest:corpus": "npm run build",
+    "test:corpus": "node scripts/inspect-addon-corpus.mjs"
   },
   "engines": {
     "node": ">=22"
