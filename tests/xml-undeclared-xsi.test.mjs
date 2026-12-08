@@ -59,7 +59,7 @@ test('every other undeclared prefix and broken file is still rejected at the sam
   for (const text of [
     '<Ui xsi:other="x"/>', '<Ui xsi:schemalocation="x"/>', '<Ui xsi:schemaLocation="x" xsi:other="y"/>', '<Ui xsi:other="y" xsi:schemaLocation="x"/>',
     '<Ui XSI:schemaLocation="x"/>', '<Ui foo:schemaLocation="x"/>', '<Ui xsi:schemaLocation="x" foo:bar="y"/>',
-    '<xsi:Ui/>', '<xsi:Ui xsi:schemaLocation="x"/>', '<Ui><Frame xsi:schemaLocation="x"/></Ui>',
+    '<xsi:Ui/>', '<xsi:Ui xsi:schemaLocation="x"/>', '<xsi:schemaLocation/>', '<xsi:schemaLocation xsi:schemaLocation="x"/>', '<Ui><Frame xsi:schemaLocation="x"/></Ui>',
     '<Ui xsi:schemaLocation="x"><Frame xsi:schemaLocation="y"/></Ui>', '<Ui xsi:schemaLocation="x"><xsi:Frame/></Ui>',
     '<Ui xsi:schemaLocation="x" xsi:schemaLocation="y"/>', '<Ui xmlns:xsi="" xsi:schemaLocation="x"/>',
     `<Ui xmlns:a="${XSI}" a:schemaLocation="x" xsi:schemaLocation="y"/>`,
@@ -70,7 +70,7 @@ test('every other undeclared prefix and broken file is still rejected at the sam
     assert.equal(result.diagnostics[0].severity, 'error');
   }
   // The same spelling with another prefix of equal length shows where an undeclared prefix is reported.
-  for (const text of ['<Ui xsi:other="x"/>', '<Ui xsi:other="x">\n</Ui>', '<xsi:Ui/>']) {
+  for (const text of ['<Ui xsi:other="x"/>', '<Ui xsi:other="x">\n</Ui>', '<xsi:Ui/>', '<xsi:schemaLocation/>']) {
     assert.deepEqual(parse(text).diagnostics, parse(text.replaceAll('xsi:', 'foo:')).diagnostics, text);
   }
 });

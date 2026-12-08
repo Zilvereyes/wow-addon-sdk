@@ -185,7 +185,8 @@ export function parseXml(content: string, sourcePath: string, options?: XmlParse
     }
     parser.on('opentag', tag => {
       const tolerated = undeclaredXsi && !elements.length;
-      if (tolerated && [tag.name, ...Object.keys(tag.attributes)].some(name => name.startsWith('xsi:') && name !== toleratedAttribute)) {
+      if (tolerated && (tag.name.startsWith('xsi:') ||
+          Object.keys(tag.attributes).some(name => name.startsWith('xsi:') && name !== toleratedAttribute))) {
         throw new Failure('XML0002', parser.position);
       }
       if (stack.length >= 256) throw new Failure('XML0003', tokenStart);
