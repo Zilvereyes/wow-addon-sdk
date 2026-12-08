@@ -2,129 +2,264 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**A modular, editor-agnostic TypeScript SDK for World of Warcraft AddOn development.**
+**WoW AddOn SDK reads the files of a World of Warcraft AddOn and tells you what is in them and where the mistakes are.** It does this without starting the game and without running the AddOn.
 
-WoW AddOn SDK provides reusable libraries for parsing AddOn `.toc` and XML documents, analyzing Lua 5.1 syntax and lexical globals, modeling AddOn metadata, and producing source-aware diagnostics. Syntax parsing, semantic models, symbol registries and external tooling adapters are deliberately separated.
+It is a set of building blocks for programmers, written in TypeScript. It is not an AddOn, and you do not install it in the game.
 
-> **Status:** Pre-1.0 development preview (`v0.7.0` source milestone). Public APIs may change. This is not a published npm release and is not affiliated with Blizzard Entertainment. Source versions do not establish release readiness or local corpus acceptance.
+> **Status:** early preview, version 0.7.0. It works, but its functions may still change before version 1.0. It is not published on npm, so you download it from GitHub.
 
-## Packages
+**On this page:** [What is it?](#what-is-it) · [Is it for me?](#is-it-for-me) · [Try it](#try-it-in-5-minutes) · [Check your own AddOn](#check-your-own-addon) · [Use it in code](#use-it-in-your-own-code) · [What it does not do](#what-it-does-not-do) · [Problems](#common-problems) · [Word list](#word-list)
 
-| Package | Purpose |
+## What is it?
+
+An **AddOn** is a small extension that changes how World of Warcraft looks or works. It is a folder of text files, mainly of three kinds:
+
+| File | What it is for | Example |
+| --- | --- | --- |
+| `.toc` | The table of contents: the AddOn's name, the game version it is made for, and which files to load | `## Title: My AddOn` |
+| `.lua` | The program code, written in the language Lua | `MyAddonDB = {}` |
+| `.xml` | Descriptions of windows, buttons and other things on the screen | `<Frame name="MyFrame"/>` |
+
+One forgotten character in one of these files can stop part of an AddOn from working. The SDK finds that kind of mistake by reading the text.
+
+**For example**, the third line of this `.toc` file is missing a colon after `SavedVariables`:
+
+```text
+## Interface: 11509
+## Title: My AddOn
+## SavedVariables MyAddonDB
+Core.lua
+```
+
+The SDK reports the problem and its position:
+
+```text
+MyAddon/MyAddon.toc:3 error TOC0001: Missing colon after TOC field SavedVariables
+```
+
+### What exactly does it do?
+
+You give the SDK the text of a file. It gives you back:
+
+- **The contents as data.** For a `.toc` file, that includes the game versions, the files to load and the names of the saved settings.
+- **The global names.** These are names in the Lua code that every AddOn in the game can see. Two AddOns that use the same name can break each other.
+- **A list of problems.** Each has a code, such as `TOC0001`, a short message, and the exact place in the file.
+
+The SDK packages only read the text you give them. They do not change your files, run the AddOn's code or connect to the game.
+
+## Is it for me?
+
+| You want to… | Does it fit? |
 | --- | --- |
-| `@wow-addon/diagnostics` | Editor-neutral source ranges and diagnostics |
-| `@wow-addon/addon-metadata` | TOC and AddOn metadata contracts, client variants, preserved conditions |
-| `@wow-addon/toc-parser` | TOC parsing, retained source order and parse diagnostics |
-| `@wow-addon/global-registry` | Provider-neutral global declarations, consolidation and scope conflicts |
-| `@wow-addon/toc-metadata-adapter` | The official AddOn metadata → global declaration translation |
-| `@wow-addon/lua-analysis` | Optional Lua 5.1 syntax and conservative lexical-global analysis, with a pinned MIT backend |
-| `@wow-addon/xml-parser` | Optional XML 1.0 syntax, namespace-aware names and decoded-value provenance, with pinned backends |
-| `@wow-addon/xml-analysis` | Optional explicit-policy frame candidates, unresolved references and mapped inline bodies |
+| Play with AddOns | No. There is nothing here to install in the game. |
+| Write an AddOn and get help while you type | Try the VS Code extension [Zilvereyes WoW TOC](https://github.com/Zilvereyes/vscode-wow-toc), which uses this SDK. |
+| Check the files of an AddOn from the command line | Yes. See [Check your own AddOn](#check-your-own-addon). |
+| Build an editor extension, a checker or another tool for AddOns | Yes. This is what the SDK is made for. |
 
-The core contains **no dependencies on VS Code, LuaLS or Continue**. Dependency boundaries are enforced in source and CI.
+## Try it in 5 minutes
 
-The five original core packages retain their dependency rules. The separately approved Lua extension depends on registry/diagnostics and exactly `luaparse@0.3.1`; providers need no TOC-adapter import. The approved XML extension depends on diagnostics and exactly `saxes@6.0.0` / `xmlchars@2.2.0`. See [the Lua profile and limits](docs/DESIGN-LUA-ANALYSIS.md) and [XML migration and limits](docs/MIGRATION-v0.4-to-v0.5.md).
+You do not need World of Warcraft for this.
 
-## Quick start
+**1. Install Node.js.** Node.js is the program that runs the SDK. Download version 22 or newer from [nodejs.org](https://nodejs.org/). The tool `npm`, used below, comes with it.
 
-Requires Node.js 22+ and npm. On Windows, PowerShell 7 is recommended.
+**2. Download the SDK.** On the [GitHub page](https://github.com/Zilvereyes/wow-addon-sdk), choose **Code → Download ZIP** and unpack the file. If you use Git, you can run this instead:
+
+```powershell
+git clone https://github.com/Zilvereyes/wow-addon-sdk.git
+```
+
+**3. Open a terminal in the folder.** A terminal is a window where you type commands. On Windows 11, right-click inside the folder that contains `package.json` and choose **Open in Terminal**.
+
+**4. Prepare the SDK.** Run these two commands one at a time. The first downloads the parts the SDK needs. The second builds it.
 
 ```powershell
 npm ci --ignore-scripts --no-audit --no-fund
-npm run check:all
-node ./examples/inspect-toc.mjs ./examples/ZilverUI/ZilverUI_Mainline.toc
 ```
-
-```typescript
-import { parseToc } from '@wow-addon/toc-parser';
-import { buildGlobalRegistry, listGlobals } from '@wow-addon/global-registry';
-import { toGlobalDeclarations } from '@wow-addon/toc-metadata-adapter';
-
-const { metadata, diagnostics } = parseToc(
-  '## SavedVariables: ZUI_DB\n## SavedVariablesPerCharacter: ZUI_Character',
-  'ZilverUI/ZilverUI.toc'
-);
-const registry = buildGlobalRegistry(toGlobalDeclarations([metadata]));
-console.log(listGlobals(registry)); // ['ZUI_DB', 'ZUI_Character']
-```
-
-## Architecture and guarantees
-
-- `diagnostics` has no package imports.
-- `addon-metadata` and `global-registry` can only depend on `diagnostics`.
-- `toc-parser` can depend on `diagnostics` and `addon-metadata`, never the registry.
-- `toc-metadata-adapter` connects the two domains without reversing their dependency direction.
-- Source positions use **zero-based UTF-16 offsets with exclusive end ranges**.
-- Static APIs preserve conditions and omit conditional symbols from `listGlobals()` by default. Explicit evaluation/resolution APIs derive availability under caller-supplied policies.
-
-See [architecture](docs/ARCHITECTURE.md), [diagnostic codes](docs/DIAGNOSTIC-CODES.md), and the [v0.1 → v0.2 migration guide](docs/MIGRATION-v0.1-to-v0.2.md).
-
-See the [Zilvereyes WoW TOC integration](docs/EDITOR-CONSUMERS.md) for a VS Code consumer pinned to SDK 0.7.0.
-
-## Validation
 
 ```powershell
 npm run build
-npm test
-npm run check:architecture
-npm run check:deps
-npm run check:api
+```
+
+**5. Read the example AddOn:**
+
+```powershell
+node examples/inspect-toc.mjs examples/ZilverUI/ZilverUI_Mainline.toc
+```
+
+The result starts like this:
+
+```json
+{
+  "name": "ZilverUI",
+  "client": "retail",
+  "family": "mainline",
+  "interfaceVersions": [
+    "120100",
+    "120105"
+  ],
+```
+
+This says that the AddOn is called ZilverUI and is made for the current main version of the game, known as Retail. Further down, `files` lists the files it loads, and `"diagnostics": []` at the end means that no problems were found.
+
+## Check your own AddOn
+
+Do steps 1–4 above first. Replace the paths in the examples with your own, and keep the quotation marks, because the path usually contains spaces.
+
+### One `.toc` file
+
+```powershell
+node examples/inspect-toc.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns\MyAddon\MyAddon.toc"
+```
+
+Look at `diagnostics` at the end of the result. If it is empty, no problems were found. Otherwise, each problem has a `message` and a position. **Positions count from 0**, so `"line": 2` is the third line in the file.
+
+### A whole AddOns folder
+
+```powershell
+node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis
+```
+
+This looks for every `.toc`, `.lua` and `.xml` file in the folder and changes nothing. Very large files are counted but not checked. A big folder can take a few minutes.
+
+The result contains **totals only**. It shows how many files have problems, but not which ones:
+
+| In the result | Meaning |
+| --- | --- |
+| `files` | How many files of each kind were found |
+| `parsed` | How many of them were checked, including files with mistakes |
+| `diagnosticsByCode` | How many times each problem code occurred; there is one list for each file type |
+| `status` | `passed`: everything was checked and no errors were found. `incomplete`: something could not be fully checked. `failed`: the check found errors it counts as failures. |
+| `failures` | Why the status is not `passed` |
+
+`incomplete` and `failed` do not mean that the SDK is broken. They are common for a big folder, because published AddOns can contain mistakes, very large files or code that cannot be fully understood without running it. See [local AddOn testing](docs/LOCAL-CORPUS-TESTING.md) for all options.
+
+## Use it in your own code
+
+This part is for people who know a little JavaScript. The packages are not on npm yet, so the easiest way to experiment is inside the SDK folder.
+
+Create a file named `my-first-check.mjs` next to `package.json`:
+
+```javascript
+import { parseToc } from '@wow-addon/toc-parser';
+import { analyzeLua } from '@wow-addon/lua-analysis';
+import { parseXml } from '@wow-addon/xml-parser';
+
+// Each text below contains one mistake.
+const tocText = '## Interface: 11509\n## Title: My AddOn\n## SavedVariables MyAddonDB\nCore.lua\n';
+const luaText = 'MyAddonDB = {}\nlocal x = = 5\n';
+const xmlText = '<Ui><Frame name="MyFrame"></Ui>';
+
+// The second value is the file name to show in messages. No file is opened.
+const toc = parseToc(tocText, 'MyAddon/MyAddon.toc');
+const lua = analyzeLua(luaText, 'MyAddon/Core.lua', { addonId: 'MyAddon' });
+const xml = parseXml(xmlText, 'MyAddon/Frame.xml');
+
+console.log('Files to load:', toc.metadata.files);
+
+for (const problem of [...toc.diagnostics, ...lua.diagnostics, ...xml.diagnostics]) {
+  const line = problem.source.range.start.line + 1; // Lines count from 0.
+  console.log(`${problem.source.file}:${line} ${problem.severity} ${problem.code}: ${problem.message}`);
+}
+```
+
+Run it:
+
+```powershell
+node my-first-check.mjs
+```
+
+It prints:
+
+```text
+Files to load: [ 'Core.lua' ]
+MyAddon/MyAddon.toc:3 error TOC0001: Missing colon after TOC field SavedVariables
+MyAddon/Core.lua:2 error LUA0002: Invalid syntax under the Lua 5.1 profile.
+MyAddon/Frame.xml:1 error XML0002: Invalid XML syntax or namespace constraints.
+```
+
+[Diagnostic codes](docs/DIAGNOSTIC-CODES.md) explains every code.
+
+### The packages
+
+The SDK is split into eight packages, so a tool can use only what it needs.
+
+| Package | What it does | Main functions |
+| --- | --- | --- |
+| `@wow-addon/toc-parser` | Reads `.toc` files | `parseToc` |
+| `@wow-addon/lua-analysis` | Checks Lua 5.1 code and finds global names | `analyzeLua` |
+| `@wow-addon/xml-parser` | Reads XML files | `parseXml` |
+| `@wow-addon/xml-analysis` | Finds frames, file references and embedded Lua code in XML | `analyzeXml`, `mapXmlValueRanges` |
+| `@wow-addon/global-registry` | Collects global names and finds conflicts | `buildGlobalRegistry`, `listGlobals` |
+| `@wow-addon/toc-metadata-adapter` | Turns saved settings from `.toc` files into global names, and works out which apply to a game version using rules you supply | `toGlobalDeclarations`, `buildTocGlobalRegistry`, `selectTocVariant`, `evaluateGlobalConditions`, `resolveGlobalRegistry` |
+| `@wow-addon/addon-metadata` | Shared data types that describe an AddOn | Mostly types |
+| `@wow-addon/diagnostics` | Shared data types for problems and positions | Types only |
+
+None of them depend on a particular editor. Positions are zero-based UTF-16 offsets, and the end of a range is exclusive. This matches how JavaScript strings and VS Code count.
+
+## What it does not do
+
+- **It does not prove that an AddOn works in the game.** It finds mistakes in how files are written, not mistakes in what the code does.
+- **It does not fix or change your files.**
+- **It does not know every rule the game uses.** When the answer depends on the game version, you supply the rules. If the SDK cannot know something, it reports it as unknown instead of guessing.
+- **The packages do not open files or follow references between them.** Your own tool does that. This repository has test scripts that do it for whole AddOns folders.
+- **It does not interpret everything in XML.** For example, it does not work out frame names that use `$parent`.
+- **It does not contain Blizzard's code, images or other game files.**
+
+## Common problems
+
+| What you see | What to do |
+| --- | --- |
+| `node` or `npm` is not recognized | Install Node.js, then close the terminal and open a new one. |
+| PowerShell says that running scripts is disabled | Type `npm.cmd` instead of `npm`. |
+| `npm` cannot find `package.json` | The terminal is in the wrong folder. Open it in the folder that contains `package.json`. |
+| `Cannot find package` or `Cannot find module` | Run both commands in step 4 again. |
+| `unreadable-root` | The path to the AddOns folder is wrong. Check it, and keep the quotation marks. |
+
+Still stuck? [Open an issue](https://github.com/Zilvereyes/wow-addon-sdk/issues) with the command you ran and the message you got. Remove private information, such as your user name in paths, first.
+
+## Word list
+
+| Word | Meaning |
+| --- | --- |
+| SDK | Software development kit: ready-made parts that programmers use to build their own tools |
+| Package | One of those parts |
+| Parse | Read text and turn it into data that a program can use |
+| Diagnostic | A problem found in a file, with a code, a message and a position |
+| Global name | A name in Lua that all AddOns in the game can see |
+| Saved variable | A setting that the game stores for an AddOn between sessions |
+| Frame | A window, button or other element on the game screen |
+| Corpus | A large collection of real files used for testing; here, a folder of AddOns |
+
+## For contributors
+
+Run these before opening a pull request:
+
+```powershell
 npm run check:all
+```
+
+```powershell
 npm run api:extractor
+```
+
+```powershell
 npm run check:packages
 ```
 
-GitHub Actions validates Node 22 and 24 on both Ubuntu 24.04 and Windows. The repository includes GitHub Actions verification, TypeScript project references, a custom import-boundary audit, dependency-cruiser rules, versioned declaration snapshots and API Extractor configurations. **Strict API Extractor and actual npm dry-run file-list assertions are mandatory CI gates.** Use `npm run api:extractor:local` only to intentionally regenerate reviewed reports, then run strict `npm run api:extractor`.
+`check:all` builds the project, runs the tests, and checks the architecture, dependencies and public API. GitHub runs the same checks with Node.js 22 and 24 on Ubuntu and Windows.
 
-v0.3.0 adds separate environment schema 1 and caller-owned logical/variant identity contracts. v0.3.1–0.3.3 provide explicit-policy selection, provenance and conservative evaluation. v0.3.4 composes them into a resolved view: known active names, selected declaration origins and active-only scope conflicts. Static APIs retain their behavior. Metadata remains schema 2; the original 30 beta exports are preserved (52 at core freeze, 56 with approved Lua profiles), and no built-in WoW-loader policy is inferred. See [core migration](docs/MIGRATION-v0.2-to-v0.3.md), [Lua migration](docs/MIGRATION-v0.3-to-v0.4.md), [selection](docs/DESIGN-v0.3.1.md), [provenance](docs/DESIGN-v0.3.2.md), [evaluation](docs/DESIGN-v0.3.3.md) and [resolution design](docs/DESIGN-v0.3.4.md). For optional read-only installed-AddOn checks, see [local corpus testing](docs/LOCAL-CORPUS-TESTING.md). The [pre-freeze review](docs/PRE-FREEZE-REVIEW.md), [surface inventory](docs/PUBLIC-SURFACE.md) and [detailed plan](docs/EXECUTION-v0.3.5.md) record acceptance and remaining actual Lua/XML work.
-
-The [v0.3.5 acceptance record](docs/RELEASE-READINESS-v0.3.5.md) maps the integrated five-package core freeze to implementation, review and CI gates. v0.4.0 adds three approved Lua beta exports (55 at that milestone), retaining metadata/environment/result schemas. `analyzeLua(text, sourcePath, { addonId })` returns declarations/diagnostics without exposing a backend AST or executing Lua. Direct chunk bindings differ from runtime-unknown flow/function assignments; dynamic environment access stays incomplete. This does not complete the broader three-parser project goal.
-
-v0.4.1 adds the explicitly approved [corpus profile](docs/DESIGN-LUA-CORPUS-PROFILE.md). `profile: 'corpus'` selects larger fixed limits, and `allowShebang: true` enables equal-width header preprocessing. Both are opt-in. The local `--lua-input-profile corpus-files` preset also labels byte-preserving transport for BOM-free invalid UTF-8; it does not infer intended Unicode or execute source. Direct SDK callers own process/stack/heap/deadline supervision. That milestone had 56 beta exports; core schemas and the pinned Lua backend remain unchanged.
-
-v0.5.0 implements the explicitly approved XML A–F syntax increment. `parseXml(text, sourcePath)` returns schema 1 with flat preorder elements, original-order text, namespace-aware names and decoded-value mappings to original UTF-16 ranges. DTDs and XML 1.1 are rejected; failures return empty projections and fixed diagnostics. Namespace constraints are enabled by default; the SDK alone permits explicit `{ namespaceAware: false }`. No source is executed or referenced file fetched. The seven-package surface has 65 beta exports (14 runtime and 51 type-only). The local `--xml-analysis` opt-in uses strict UTF-8 with BOM retention, bounded reads and a supervised worker; aggregate syntax verdicts remain separate from blocked work. See [XML migration](docs/MIGRATION-v0.4-to-v0.5.md) for limits and remaining acceptance boundaries.
-
-v0.6.0 adds the approved explicit-policy XML fact provider. `analyzeXml(text, sourcePath, {addonId,policy})` returns candidate frames, unknown declarations, unresolved Script/Include references and inline chunk/handler bodies mapped to original source. It adds eight beta exports (73 overall across eight packages), depending only on xml-parser, diagnostics and global-registry. The provider itself does not invoke Lua analysis or traverse references. See [migration](docs/MIGRATION-v0.5-to-v0.6.md) and [what a profile means](docs/XML-PROVIDER-PROFILES.md).
-
-v0.7.0 implements approved inline Lua A–E with explicit chunk and function-body contexts in `analyzeLua`, disjoint original-source sidecars from `mapXmlValueRanges`, and opt-in corpus composition through a separate context profile. Parameters are explicit locals. Five new beta exports bring the eight-package surface to 78 (16 runtime, 62 type-only). See the [migration and runnable example](docs/MIGRATION-v0.6-to-v0.7.md).
-
-PR #30 implements private tooling for traversal from the selected TOC, supervised parsing of referenced Lua and XML, and resolution with original source positions. The full installed graph did not finish within its operation limit. Its progress, phase timings and acceptance gaps are recorded separately from the earlier inventory results. See the [implementation plan](docs/IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) and [corpus evidence](docs/REVIEW-SELECTED-SOURCE-CORPUS.md).
-
-## Non-goals (v0.7.0)
-
-This release does **not**:
-
-- Interpret Blizzard FrameXML semantics or prove the Classic Era runtime dialect from an XML/Lua grammar profile.
-- Infer active XML globals or resolve the actual loader reference graph. Unknown frame candidates and three syntax parsers do not establish full AddOn parsing or active-source reachability.
-- Resolve `$parent` frame names or infer saved-variable types.
-- Infer an automatic WoW-loader TOC/condition policy. Selection, condition evaluation and resolved views use explicit caller policies and source associations.
-- Depend on VS Code, Lua Language Server or AI tooling.
-- Modify a user's `.vscode/settings.json` or generate runtime Lua initialization.
-- Bundle or redistribute Blizzard-owned source files or game assets.
-
-Those capabilities belong to separately versioned future adapters and analysis packages.
-
-## Roadmap
-
-| Version | Target |
+| Read more | About |
 | --- | --- |
-| `0.2.x` | Five packages, diagnostics, registry, adapter, architecture checks |
-| `0.3.0` | Versioned client environment and logical AddOn identity contracts |
-| `0.3.1–0.3.4` | Active TOC selection, condition provenance, tri-state evaluation and resolved global views |
-| `0.3.5` | **Architectural Freeze**: API snapshots, environment regression coverage, migration docs, licensing and packaging gates |
-| `0.4.x` | Approved Lua syntax/provider analysis and actual local corpus tests |
-| `0.5.0` | Approved XML syntax and original-source decoded mappings; opt-in read-only corpus transport |
-| `0.6.0` | Approved explicit-policy XML fact provider and mapped inline bodies |
-| `0.7.0` | Explicit inline Lua contexts, disjoint source mapping and opt-in corpus composition |
-| Later analysis/adapters | Selected-source reference graph, remaining XML domains and LuaLS integration |
-| `1.0.0` | **Consumer API Stability**, SemVer guarantees |
+| [Contributing](CONTRIBUTING.md) | Rules for changes |
+| [Architecture](docs/ARCHITECTURE.md) | How the packages may depend on each other |
+| [API policy](docs/API-POLICY.md) | What may change before version 1.0 |
+| [Changelog](CHANGELOG.md) | What has changed |
+| [Version history and roadmap](docs/VERSION-HISTORY.md) | What each version added, with links to designs and migration guides |
+| [Editor integration](docs/EDITOR-CONSUMERS.md) | How the VS Code extension uses the SDK |
+| [Test on installed AddOns](docs/STAGE-7-ACCEPTANCE.md) | Results from a real Classic Era installation, with known deviations |
 
-An architectural freeze in `0.3.5` **is not** a promise of stable public APIs. See [API Policy](docs/API-POLICY.md) and [v0.3.5 roadmap](docs/ROADMAP-v0.3.5.md).
+## License
 
-## Contributing and licensing
-
-The repository root is marked `"private": true` in `package.json` **only to prevent accidental npm publication of the monorepo root**. The GitHub repository is public; this field does not control GitHub visibility.
-
-The SDK source code is distributed under the [MIT License](LICENSE). Each independently publishable workspace includes an identical MIT `LICENSE` in its npm tarball and declares `"license": "MIT"`. Please read [Contributing](CONTRIBUTING.md), [Changelog](CHANGELOG.md), and [Licensing and Third-Party Content](docs/LICENSING-AND-THIRD-PARTY.md).
+The source code is free to use under the [MIT License](LICENSE). See also [licensing and third-party content](docs/LICENSING-AND-THIRD-PARTY.md). The root `package.json` is marked `"private": true` only to prevent publishing the whole repository to npm by accident.
 
 *World of Warcraft* and related names are trademarks of Blizzard Entertainment. This independent community project is not affiliated with, endorsed by, or sponsored by Blizzard Entertainment.
