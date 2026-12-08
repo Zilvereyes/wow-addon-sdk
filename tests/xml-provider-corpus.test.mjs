@@ -135,6 +135,15 @@ test('explicit provider inventory retains unknown candidates and mapped bodies w
   reconciles(counts);
 }));
 
+test('handlers outside the profile give a validated incomplete projection', () => fixture(({ write, inspect }) => {
+  write('private-unlisted.xml', '<Ui><Frame><Scripts><OnLoad>a()</OnLoad><OnClick>b()</OnClick></Scripts></Frame>' +
+    '<Button><Scripts><OnLoad>c()</OnLoad><OnClick>d()</OnClick></Scripts></Button></Ui>');
+  const counts = inspect().report.xmlProvider;
+  assert.equal(counts.validated, 1); assert.equal(counts.projectionIncomplete, 1); assert.equal(counts.invariantFailures, 0);
+  assert.equal(counts.inlineHandlers, 1); assert.deepEqual(counts.diagnosticsByCode, { XUI0004: 2 });
+  reconciles(counts);
+}));
+
 test('provider is opt-in and profile flags require explicit XML syntax analysis', () => fixture(({ profile, write, inspect }) => {
   write('private-ordinary.xml', '<Ui/>');
   const plain = inspect({ args: ['--xml-analysis'] });

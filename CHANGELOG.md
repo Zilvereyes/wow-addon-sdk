@@ -4,6 +4,11 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Report skipped XML handlers (issue #78 A–D; `@wow-addon/xml-analysis` behavior change)
+
+- `analyzeXml()` gives an `XUI0004` warning and `complete: false` when it skips a handler because the policy does not list its name. It also does so for a handler container whose owner is not a listed frame element. Both were previously skipped without a diagnostic.
+- Other facts are unchanged, and names are still compared exactly. Policies without `handlerContainers` keep their results. A policy that lists only some handlers can now give incomplete results. No types, exports or codes change.
+
 ### Literal names in `_G` (issue #77 A–D; `@wow-addon/lua-analysis` behavior change)
 
 - `analyzeLua()` treats `_G.Foo` and `_G["Foo"]` like `Foo`. Assignments and `function _G.Foo()` give a declaration, and reads give no `LUA0004` warning. One `local _G = _G` directly in the source is treated as the same table if the name `_G` has no other meaning there.

@@ -177,7 +177,7 @@ test('recognized malformed constructs retain independent facts and reject ambigu
   assert.deepEqual(result.declarations.map(value => value.name), ['Good']);
   assert.deepEqual(result.references.map(value => value.target.value), ['', '', 'x.lua', 'y.lua']);
   assert.deepEqual(result.scripts.map(value => [value.kind, value.body.value]), [['handler', 'ok'], ['chunk', 'valid']]);
-  assert.equal(result.diagnostics.length, 8);
+  assert.equal(result.diagnostics.length, 9);
   assert.ok(result.diagnostics.every(value => value.code === 'XUI0004' && value.severity === 'warning'));
   const whitespaceOnly = analyze('<Ui><Script file="x.lua"> \r\n\t<!--gap--><?pi ignored?></Script></Ui>');
   assert.equal(whitespaceOnly.complete, true);
