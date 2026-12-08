@@ -57,8 +57,10 @@ export interface LuaAnalysisResult {
  * are syntax errors; allowShebang:true is invalid for that context. New
  * context fields are owned snapshots; duplicate parameter names stay local.
  * Direct chunk bindings retain static unconditional/inherited-conditional
- * flags; other flow/function assignments remain unknown. Dynamic environment
- * access makes the projection incomplete and all returned bindings unknown.
+ * flags; other flow/function assignments remain unknown. Literal names in _G
+ * are treated like the plain global name, and reads of _G with a computed name
+ * are ignored. Other dynamic environment access makes the projection
+ * incomplete and all returned bindings unknown.
  * Invalid syntax/resource/input yields no declarations. Native getters remain
  * caller code; only documented input projections are validated/copied.
  *

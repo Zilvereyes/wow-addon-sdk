@@ -32,7 +32,7 @@ The prepass finishes an empty backend parse before resetting its cursor for the 
 
 ## Lexical provider semantics
 
-Recognize non-local identifier targets of assignments and plain global function declarations. Preserve each occurrence in lexical source order. Do not create declarations from reads, locals, parameters, loop variables, local function names, table constructor keys, member/index writes or method declarations. A later local does not erase an earlier global occurrence.
+Recognize non-local identifier targets of assignments and plain global function declarations. Preserve each occurrence in lexical source order. Do not create declarations from reads, locals, parameters, loop variables, local function names, table constructor keys, member/index writes or method declarations. Writes to literal names in `_G` are the exception described below. A later local does not erase an earlier global occurrence.
 
 The backend supplies AST offsets. The SDK maps them to original UTF-16 source positions and computes scope annotations from the bounded AST in source order. Lua 5.1 loop variables enter scope in the body, after numeric bounds, step or generic iterator expressions. Initializers see earlier bindings, recursive local functions see their own binding, method bodies have local self, branch scopes remain separate and repeat-body locals remain visible in its condition. Inherited options.conditions is validated before use just like an own property.
 
@@ -40,7 +40,19 @@ Output kind is lua-global, with no invented SavedVariable scope. A TOC SavedVari
 
 Direct chunk bindings have static unconditional activation, or conditional when inherited restrictions exist. Bindings under other flow/block/function contexts stay unknown. These flags describe the supported lexical projection and assumed file association; they do not prove runtime execution, value, initialization success or persistence. Ordinary calls are not executed or modeled as a whole-program mutation graph.
 
-References to non-local `_G`, getfenv, setfenv, load, loadstring, dofile or require identify unsupported dynamic environment/code access. They make this file's projection incomplete and all supported returned bindings unknown. Local shadowing of these names is respected. This is deliberately conservative, including environment references/aliases; it does not claim to detect every possible environment mutation through arbitrary external calls.
+The global table `_G` follows the [rules approved in issue #77](https://github.com/Zilvereyes/wow-addon-sdk/issues/77#issuecomment-7518790440):
+
+| Use | Result |
+| --- | --- |
+| `_G.Foo = 1`, `_G["Foo"] = 1`, `function _G.Foo() end` | Declaration of `Foo`; the source range covers only the name |
+| `_G.Foo`, `_G["Foo"]` or `_G[name]` that is only read | No declaration and no warning |
+| `local _G = _G` directly in the file or handler body | The local is treated as the same table, if that source does not bind or assign the name `_G` anywhere else |
+| `_G[name] = 1`, `_G` on its own or with `:`, assignment to `_G` itself | `LUA0004` |
+| `_G.setfenv` and the other names in the next paragraph, also as `_G["setfenv"]` | `LUA0004` |
+
+A literal name is a plain identifier that is not a Lua keyword. In brackets, it must be a quoted string without escapes. Any other key counts as computed. A computed read can return a function such as `setfenv`; that is not detected.
+
+Other references to non-local `_G`, and references to getfenv, setfenv, load, loadstring, dofile or require, identify unsupported dynamic environment/code access. They make this file's projection incomplete and all supported returned bindings unknown. Local shadowing of these names is respected. This is deliberately conservative, including environment references/aliases; it does not claim to detect every possible environment mutation through arbitrary external calls.
 
 Inherited descriptors retain provider/name/value order/raw/source without interpretation. Every output declaration, descriptor, values array, source, range and position is copied independently from inputs, siblings and other calls. Unknown extra input fields are not copied. TypeScript readonly does not freeze output at runtime; supplied native getters remain caller code.
 

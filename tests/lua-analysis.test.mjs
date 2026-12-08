@@ -341,7 +341,7 @@ test('generic for iterators see outer bindings and all loop variables stay body-
 
 test('loop-header environment reads cannot falsely activate later globals', () => {
   for (const text of ['for _G in pairs(_G) do end; DB = 1',
-    'for _G = (function() return _G.initial end)(), 2 do end; DB = 1',
+    'for _G = (function() return _G end)(), 2 do end; DB = 1',
     'for loadstring in loadstring(text) do end; DB = 1']) {
     const result = analyze(text);
     assert.equal(result.complete, false);

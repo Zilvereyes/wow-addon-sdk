@@ -50,7 +50,7 @@ test('actual SDK graph has unique files, separate inline calls, duplicate origin
 });
 
 test('one validated dynamic diagnostic is counted once per analysis and three times per file occurrence', async () => {
-  const files = simple(); files['Demo/Core.lua'] = 'Core=1\n_G.Other=2';
+  const files = simple(); files['Demo/Core.lua'] = 'Core=1\n_G[name]=2';
   const {aggregate} = await run(files);
   assert.equal(aggregate.status, 'incomplete'); assert.equal(aggregate.completeUnderPolicy, false);
   assert.deepEqual(aggregate.languages.lua.analysisDiagnosticsByCode, {LUA0004: 1});
@@ -60,7 +60,7 @@ test('one validated dynamic diagnostic is counted once per analysis and three ti
 });
 
 test('reused XML inline bodies add occurrence diagnostics without doubling inline or standalone Lua credit', async () => {
-  const files = simple(); files['Demo/Demo_Vanilla.toc'] = 'View.xml\nView.xml'; files['Demo/View.xml'] = '<Ui><Script>_G.X=1</Script></Ui>';
+  const files = simple(); files['Demo/Demo_Vanilla.toc'] = 'View.xml\nView.xml'; files['Demo/View.xml'] = '<Ui><Script>_G[name]=1</Script></Ui>';
   const {aggregate} = await run(files);
   assert.equal(aggregate.languages.lua.eligibleSourceFiles, 0); assert.equal(aggregate.languages.xml.reusedAnalyses, 1);
   assert.deepEqual(aggregate.languages.xml.analysisDiagnosticsByCode, {LUA0004: 1});
@@ -224,13 +224,13 @@ test('warnings alone are incomplete, while any error diagnostic still fails the 
   const toc = text => files => {files['Demo/Demo_Vanilla.toc'] = `${text}\nView.xml\nCore.lua`;};
   const emptyItem = await status(toc('## SavedVariables: DB,,Other'));
   assert.deepEqual(emptyItem.languages.toc.analysisDiagnosticsByCode, {TOC0004: 1}); assert.equal(emptyItem.status, 'incomplete');
-  const rejected = await status(files => {files['Demo/Core.lua'] = '_G.Other=2\nlocal = 1';});
+  const rejected = await status(files => {files['Demo/Core.lua'] = '_G[name]=2\nlocal = 1';});
   assert.equal(rejected.languages.lua.syntaxRejectedFiles, 1); assert.equal(rejected.status, 'failed');
-  const mixed = await status(files => {toc('## Title Section')(files); files['Demo/Core.lua'] = '_G.Other=2';});
+  const mixed = await status(files => {toc('## Title Section')(files); files['Demo/Core.lua'] = '_G[name]=2';});
   assert.equal(mixed.languages.toc.analysisDiagnosticsByCode.TOC0001, 1); assert.equal(mixed.status, 'failed');
   const xml = await status(files => {files['Demo/Child.xml'] = '<Ui xsi:schemaLocation="x"/>';});
   assert.deepEqual(xml.languages.xml.analysisDiagnosticsByCode, {XML0002: 1}); assert.equal(xml.status, 'failed');
-  const missing = await status(files => {files['Demo/Core.lua'] = '_G.Other=2'; files['Demo/Demo_Vanilla.toc'] += '\nAbsent.lua';});
+  const missing = await status(files => {files['Demo/Core.lua'] = '_G[name]=2'; files['Demo/Demo_Vanilla.toc'] += '\nAbsent.lua';});
   assert.equal(missing.issuesByCode.SGRAPH0003, 1); assert.equal(missing.status, 'failed');
 });
 

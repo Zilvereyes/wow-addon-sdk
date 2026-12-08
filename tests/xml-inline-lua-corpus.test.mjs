@@ -168,7 +168,7 @@ test('missing handler context is skipped and never silently parsed as a chunk', 
 
 test('syntax rejection, lexical incompleteness and valid blocked-body results remain distinct within a validated file', () => fixture(({ write, inspect }) => {
   write('private-dispositions.xml', '<Ui><Script>Public=1</Script><Script>local =</Script>' +
-    '<Script>_G.read=1; Dynamic=2</Script><Script>-- PRIVATE_RESOURCE</Script><Script>-- PRIVATE_BACKEND</Script></Ui>');
+    '<Script>_G[name]=1; Dynamic=2</Script><Script>-- PRIVATE_RESOURCE</Script><Script>-- PRIVATE_BACKEND</Script></Ui>');
   const result = inspect(), counts = result.report.xmlInlineLua;
   assert.equal(result.status, 1);
   assert.equal(counts.validatedFiles, 1); assert.equal(counts.blockedFiles, 0); assert.equal(counts.discoveredBodies, 5);
@@ -178,6 +178,14 @@ test('syntax rejection, lexical incompleteness and valid blocked-body results re
   assert.equal(counts.declarations, 2);
   for (const code of ['LUA0002', 'LUA0003', 'LUA0004', 'LUA0005']) assert.equal(counts.diagnosticsByCode[code], 1, code);
   assert.equal(counts.complete, false); assert.equal(result.report.parsed.lua, 0);
+  reconcile(counts);
+}));
+
+test('a handler can write a global with a parameter name through _G', () => fixture(({ write, inspect }) => {
+  write('private-global-table.xml', '<Ui><Frame><Scripts><OnLoad>_G.self=1; _G["event"]=self; self=2</OnLoad></Scripts></Frame></Ui>');
+  const counts = inspect().report.xmlInlineLua;
+  assert.equal(counts.validatedFiles, 1); assert.equal(counts.blockedFiles, 0); assert.equal(counts.lexicalComplete, 1);
+  assert.equal(counts.mappingValidated, 1); assert.equal(counts.declarations, 2); assert.deepEqual(counts.diagnosticsByCode, {});
   reconcile(counts);
 }));
 

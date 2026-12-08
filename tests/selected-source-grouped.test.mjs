@@ -820,7 +820,7 @@ test('merge rejects a later aggregate that adds a fixed-shape key the first one 
 
 test('a warnings-only group resumes only while its sources are unchanged and an error group always repeats', () => temporary(async base => {
   const {root, receipts} = emptyInstallation(base);
-  for (const [name, lua] of [['Warned', '_G.Other=1\n'], ['Broken', 'local = 1\n']]) {
+  for (const [name, lua] of [['Warned', '_G[name]=1\n'], ['Broken', 'local = 1\n']]) {
     fs.mkdirSync(path.join(root, name));
     fs.writeFileSync(path.join(root, name, `${name}_Vanilla.toc`), 'Core.lua\n');
     fs.writeFileSync(path.join(root, name, 'Core.lua'), lua);
@@ -836,6 +836,6 @@ test('a warnings-only group resumes only while its sources are unchanged and an 
   assert.equal(first.status, 'failed');
   const again = call();
   assert.equal(again.groups.resumed, 1); assert.deepEqual(again.aggregate, first.aggregate);
-  fs.writeFileSync(path.join(root, 'Warned', 'Core.lua'), '_G.Other=2\n');
+  fs.writeFileSync(path.join(root, 'Warned', 'Core.lua'), '_G[name]=2\n');
   assert.equal(call().groups.resumed, 0);
 }));

@@ -41,7 +41,7 @@ test('an exact list accepts the run without changing its failed status', async (
 });
 
 test('a warning beside a listed deviation is reported but does not block', async () => {
-  const files = {...simple(), 'Demo/View.xml': XML, 'Demo/Core.lua': '_G.Other=2'};
+  const files = {...simple(), 'Demo/View.xml': XML, 'Demo/Core.lua': '_G[name]=2'};
   const {result} = await assess(files, list(row('Demo/View.xml', XML, 'XML0002')));
   assert.equal(result.verdict, 'accepted-with-known-deviations');
   assert.equal(result.aggregate.languages.lua.analysisDiagnosticsByCode.LUA0004, 1);

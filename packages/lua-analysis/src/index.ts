@@ -129,6 +129,27 @@ function conditionsSnapshot(value: unknown): ConditionDescriptor[] {
   return result;
 }
 
+const environmentNames = new Set(['_G', 'getfenv', 'setfenv', 'load', 'loadstring', 'dofile', 'require']);
+
+// One `local _G = _G` directly in the chunk or body, when no other binding or
+// assignment in the source uses that name. Every `_G` is then the same table.
+function globalTableCopy(nodes: readonly SyntaxNode[], body: readonly unknown[]): { variable: unknown; init: unknown } | undefined {
+  const statements = new Set(body);
+  let copy: { variable: unknown; init: unknown } | undefined, uses = 0;
+  for (const node of nodes) {
+    const bound = node.type === 'FunctionDeclaration' ? [node.identifier, ...node.parameters as unknown[]] :
+      node.type === 'ForNumericStatement' ? [node.variable] :
+        node.type === 'LocalStatement' || node.type === 'AssignmentStatement' || node.type === 'ForGenericStatement' ? node.variables as unknown[] : [];
+    for (const [index, variable] of bound.entries()) {
+      if (!record(variable) || variable.type !== 'Identifier' || variable.name !== '_G') continue;
+      if (++uses > 1) return undefined;
+      const init = node.type === 'LocalStatement' && statements.has(node) ? (node.init as unknown[])[index] : undefined;
+      if (record(init) && init.type === 'Identifier' && init.name === '_G' && init.isLocal === false) copy = { variable, init };
+    }
+  }
+  return copy;
+}
+
 /**
  * Analyze original text without executing it. The explicit profile is Lua 5.1,
  * ASCII identifiers, uninterpreted string values and one optional leading BOM.
@@ -144,8 +165,10 @@ function conditionsSnapshot(value: unknown): ConditionDescriptor[] {
  * are syntax errors; allowShebang:true is invalid for that context. New
  * context fields are owned snapshots; duplicate parameter names stay local.
  * Direct chunk bindings retain static unconditional/inherited-conditional
- * flags; other flow/function assignments remain unknown. Dynamic environment
- * access makes the projection incomplete and all returned bindings unknown.
+ * flags; other flow/function assignments remain unknown. Literal names in _G
+ * are treated like the plain global name, and reads of _G with a computed name
+ * are ignored. Other dynamic environment access makes the projection
+ * incomplete and all returned bindings unknown.
  * Invalid syntax/resource/input yields no declarations. Native getters remain
  * caller code; only documented input projections are validated/copied.
  *
@@ -207,10 +230,24 @@ export function analyzeLua(content: string, sourcePath: string, options: LuaAnal
     parsed.kind === 'syntax' ? 'Invalid syntax under the Lua 5.1 profile.' : parsed.kind === 'resource' ?
       'Lua analysis resource limit exceeded.' : 'Lua syntax backend projection is unavailable.', parsed.offset);
   const direct = new Set(context.kind === 'function-body' ? [] : parsed.root.body as unknown[]);
-  const environmentNames = new Set(['_G', 'getfenv', 'setfenv', 'load', 'loadstring', 'dofile', 'require']);
-  const unsupported = parsed.nodes.filter(node => node.type === 'Identifier' && node.isLocal === false &&
-    typeof node.name === 'string' && environmentNames.has(node.name)).sort((a, b) => a.range[0] - b.range[0]);
-  const found: { node: SyntaxNode; name: string; direct: boolean }[] = [];
+  const copy = globalTableCopy(parsed.nodes, parsed.root.body as unknown[]);
+  const isGlobalTable = (value: unknown): boolean => record(value) && value.type === 'Identifier' && value.name === '_G' &&
+    (value.isLocal === false || (copy !== undefined && value.isLocal === true));
+  // The name's own range in `_G.Name` or `_G["Name"]`. Escapes, long strings,
+  // keywords and other keys have no plain global spelling and count as computed.
+  function literalName(node: SyntaxNode): { name: string; range: [number, number] } | undefined {
+    if (node.type === 'MemberExpression') {
+      const { name, range } = node.identifier as SyntaxNode;
+      return { name: name as string, range };
+    }
+    const key = node.index as SyntaxNode;
+    if (key.type !== 'StringLiteral') return undefined;
+    const match = /^(["'])([A-Za-z_][A-Za-z0-9_]*)\1$/.exec(key.raw as string);
+    if (match === null || keywords.has(match[2]!)) return undefined;
+    return { name: match[2]!, range: [key.range[0] + 1, key.range[1] - 1] };
+  }
+  const found: { range: [number, number]; name: string; direct: boolean }[] = [];
+  const writes = new Set<unknown>();
   for (const node of parsed.nodes) {
     let targets: unknown[] = [];
     if (node.type === 'AssignmentStatement') {
@@ -220,19 +257,37 @@ export function analyzeLua(content: string, sourcePath: string, options: LuaAnal
       targets = [node.identifier];
     }
     for (const target of targets) {
-      if (!record(target) || target.type !== 'Identifier') continue;
-      if (target.isLocal === true) continue;
+      if (!record(target)) continue;
+      if ((target.type === 'MemberExpression' && target.indexer === '.') || target.type === 'IndexExpression') {
+        if (!isGlobalTable(target.base)) continue;
+        writes.add(target);
+        const literal = literalName(target as SyntaxNode);
+        if (literal !== undefined && !environmentNames.has(literal.name)) found.push({ ...literal, direct: direct.has(node) });
+        continue;
+      }
+      if (target.type !== 'Identifier' || target.isLocal === true) continue;
       if (target.isLocal !== false || typeof target.name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(target.name)) {
         return failure('LUA0005', 'Lua syntax backend projection is unavailable.');
       }
-      found.push({ node: target as SyntaxNode, name: target.name, direct: direct.has(node) });
+      found.push({ range: (target as SyntaxNode).range, name: target.name, direct: direct.has(node) });
     }
   }
-  found.sort((a, b) => a.node.range[0] - b.node.range[0]);
-  const declarations: GlobalDeclaration[] = found.map(({ node, name, direct }) => ({
+  // A literal name is as clear as the plain global. A computed read cannot
+  // create a global. Every other use of the table stays unsupported.
+  const supported = new Set<unknown>(copy === undefined ? [] : [copy.variable, copy.init]);
+  for (const node of parsed.nodes) {
+    if (!(node.type === 'MemberExpression' && node.indexer === '.') && node.type !== 'IndexExpression') continue;
+    if (!isGlobalTable(node.base)) continue;
+    const literal = literalName(node);
+    if (literal === undefined ? !writes.has(node) : !environmentNames.has(literal.name)) supported.add(node.base);
+  }
+  const unsupported = parsed.nodes.filter(node => !supported.has(node) && (isGlobalTable(node) || (node.type === 'Identifier' &&
+    node.isLocal === false && environmentNames.has(node.name as string)))).sort((a, b) => a.range[0] - b.range[0]);
+  found.sort((a, b) => a.range[0] - b.range[0]);
+  const declarations: GlobalDeclaration[] = found.map(({ range, name, direct }) => ({
     name, addonId, kind: 'lua-global',
     activationState: unsupported.length || !direct ? 'unknown' : inherited.length ? 'conditional' : 'unconditional',
-    source: source(parsed.prefix + node.range[0], parsed.prefix + node.range[1]),
+    source: source(parsed.prefix + range[0], parsed.prefix + range[1]),
     ...(inherited.length ? { conditions: inherited.map(copyCondition) } : {}),
   }));
   return { schemaVersion: 1, complete: unsupported.length === 0, declarations,
