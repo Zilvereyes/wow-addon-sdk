@@ -47,7 +47,9 @@ Those capabilities belong to separately versioned future adapters and analysis p
 
 ## Roadmap
 
-| Version | Target |
+The source versions up to `0.7.0` are finished.
+
+| Version | Content |
 | --- | --- |
 | `0.2.x` | Five packages, diagnostics, registry, adapter, architecture checks |
 | `0.3.0` | Versioned client environment and logical AddOn identity contracts |
@@ -57,7 +59,26 @@ Those capabilities belong to separately versioned future adapters and analysis p
 | `0.5.0` | Approved XML syntax and original-source decoded mappings; opt-in read-only corpus transport |
 | `0.6.0` | Approved explicit-policy XML fact provider and mapped inline bodies |
 | `0.7.0` | Explicit inline Lua contexts, disjoint source mapping and opt-in corpus composition |
-| Later analysis/adapters | Selected-source reference graph, remaining XML domains and LuaLS integration |
-| `1.0.0` | **Consumer API Stability**, SemVer guarantees |
+| After `0.7.0` | Private tooling for the selected-source reference graph, [accepted with known deviations](STAGE-7-ACCEPTANCE.md). Later changes are in the [changelog](../CHANGELOG.md). |
+
+The remaining work is in GitHub issues. [#89](https://github.com/Zilvereyes/wow-addon-sdk/issues/89) gives an overview and a suggested order.
+
+| Open work | Issue |
+| --- | --- |
+| Decide if and how to publish `0.7.0` | [#86](https://github.com/Zilvereyes/wow-addon-sdk/issues/86) |
+| More evidence from the game client | [#82](https://github.com/Zilvereyes/wow-addon-sdk/issues/82) |
+| Adapter for missing files and wrong upper/lower case in paths | [#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83) |
+| Adapter for Lua Language Server | [#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84) |
+| `$parent` names and inherited XML templates | [#79](https://github.com/Zilvereyes/wow-addon-sdk/issues/79) |
+| WoW API names for each game version | [#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85) |
+| `1.0.0`: **Consumer API Stability**, SemVer guarantees | [#87](https://github.com/Zilvereyes/wow-addon-sdk/issues/87) |
+
+The following is not planned, because no concrete need has been described. A new issue can be opened if one appears.
+
+- AddOn packaging and publishing, for example to CurseForge or Wago
+- TypeScript-to-Lua and Luau support
+- Incremental parsing for editors
+- Ready-made lists of globals from common libraries
+- More XML areas, such as fonts, bindings and most of animations
 
 An architectural freeze in `0.3.5` **is not** a promise of stable public APIs. See [API Policy](API-POLICY.md) and [v0.3.5 roadmap](ROADMAP-v0.3.5.md).

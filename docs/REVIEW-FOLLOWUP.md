@@ -1,6 +1,6 @@
 # Follow-up review: parser quality and future SDK capabilities
 
-This is an implementation backlog, not a declaration that these features are already available.
+> **Historical page.** It is an early backlog from version 0.2.x. The status of each item was added on 2026-12-08. For the current status, see the [roadmap](VERSION-HISTORY.md#roadmap) and [#89](https://github.com/Zilvereyes/wow-addon-sdk/issues/89).
 
 ## Implemented and regression-tested in 0.2.x
 
@@ -13,12 +13,12 @@ This is an implementation backlog, not a declaration that these features are alr
 
 ## Separate packages / later milestones
 
-- File path resolution, missing file diagnostics, and case mismatch diagnostics: a **filesystem-aware validation adapter**, not the pure TOC parser. Filesystem case-sensitivity varies by volume and mount; do not equate every macOS installation with case-sensitive filesystem behavior. Support both normalized and exact path comparisons, plus game client path conventions.
-- WoW API symbol data per Retail/Classic variants and Interface number: a **versioned API-definition provider**. Do not confuse TOC Interface values with an authoritative API inventory.
-- Custom globals and embedded libraries: explicit **symbol providers**, merged through the provider-neutral global registry, with provenance and collision handling.
-- Lua/XML and $parent frame analysis: separate parser and **reference-graph** packages.
-- AddOn release ZIP and CurseForge/Wago deployment: optional **packaging/publishing adapters**. Deterministic asset filtering, license checks, and TOC load-order verification belong there.
-- TypeScript-to-Lua or Luau: separate compilation tooling. esbuild/rollup alone output JavaScript, **not Lua**.
-- API Extractor required reports, npm lockfile, npm ci, branch protections: **repository hardening** milestone. CI status alone does not establish branch protection.
+- File path resolution, missing file diagnostics, and case mismatch diagnostics: a **filesystem-aware validation adapter**, not the pure TOC parser. Filesystem case-sensitivity varies by volume and mount; do not equate every macOS installation with case-sensitive filesystem behavior. Support both normalized and exact path comparisons, plus game client path conventions. **Status:** open, [#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83).
+- WoW API symbol data per Retail/Classic variants and Interface number: a **versioned API-definition provider**. Do not confuse TOC Interface values with an authoritative API inventory. **Status:** open, [#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85).
+- Custom globals and embedded libraries: explicit **symbol providers**, merged through the provider-neutral global registry, with provenance and collision handling. **Status:** callers can add names from their own providers to the registry. Ready-made lists for common libraries are not planned.
+- Lua/XML and $parent frame analysis: separate parser and **reference-graph** packages. **Status:** the Lua and XML parsers are finished. The reference graph is finished as private tooling. `$parent` is open, [#79](https://github.com/Zilvereyes/wow-addon-sdk/issues/79).
+- AddOn release ZIP and CurseForge/Wago deployment: optional **packaging/publishing adapters**. Deterministic asset filtering, license checks, and TOC load-order verification belong there. **Status:** not planned.
+- TypeScript-to-Lua or Luau: separate compilation tooling. esbuild/rollup alone output JavaScript, **not Lua**. **Status:** not planned.
+- API Extractor required reports, npm lockfile, npm ci, branch protections: **repository hardening** milestone. CI status alone does not establish branch protection. **Status:** finished. CI uses the lockfile and runs API Extractor, and a ruleset protects `main`.
 
 Do not add VS Code, LuaLS, AI, game runtime files, filesystem APIs or network APIs to SDK core packages.

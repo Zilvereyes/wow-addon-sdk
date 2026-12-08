@@ -1,5 +1,7 @@
 # v0.3.5 Architectural Freeze roadmap
 
+> **Historical page.** It describes the work up to 2026-11-19. Stage 7, which is described as open below, was [accepted with known deviations](STAGE-7-ACCEPTANCE.md) on 2026-12-07. For the current status, see the [roadmap](VERSION-HISTORY.md#roadmap) and [#89](https://github.com/Zilvereyes/wow-addon-sdk/issues/89).
+
 The [v0.3.5 milestone epic](https://github.com/Zilvereyes/wow-addon-sdk/issues/7) is the authoritative delivery checklist. [Design issue #6](https://github.com/Zilvereyes/wow-addon-sdk/issues/6) records decisions for environment-aware selection and provenance.
 
 **Goal:** Deliver at least a v0.3.5-ready SDK under the [execution goal](GOAL-v0.3.5.md), with release publication subject to explicit sign-off.
