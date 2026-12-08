@@ -13,7 +13,7 @@ import {context, memoryHost, simple, slash} from './selected-source-engine-fixtu
 
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const XML = '<Ui foo:bar="a b"/>', LUA = 'function f() return ... end', TOC = '## Title Broken\nCore.lua';
-const LIMIT = 8 * 1024 * 1024;
+const LIMIT = 16 * 1024 * 1024;
 const row = (sourcePath, content, cause, diagnostics = 1) => ({sourcePath, sha256: sha256(content), cause, diagnostics});
 const list = (...deviations) => ({schemaVersion: 1, deviations});
 
@@ -170,16 +170,19 @@ test('the list is strictly validated and nonempty', () => {
   }
 });
 
-test('CLI accepts listed native sources, including a real oversized TOC, and fails closed', async () => {
+test('CLI follows a TOC at the read limit, accepts a listed one just above it, and fails closed', async () => {
   const command = fileURLToPath(new URL('../scripts/accept-selected-addon-sources.mjs', import.meta.url));
   const json = name => JSON.parse(fs.readFileSync(new URL(name, import.meta.url), 'utf8'));
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'wow-sdk-deviations-'));
   try {
-    const root = path.join(base, 'private-installation'), large = `## Title: Large\n${'#\n'.repeat(LIMIT / 2)}`;
+    const root = path.join(base, 'private-installation'), large = '#'.repeat(LIMIT + 1);
+    const field = `## X-Data: ${'v'.repeat(116)}\n`, edge = 'Edge.lua\n' + field.repeat(Math.floor((LIMIT - 9) / field.length));
     const graph = json('../docs/proposals/selected-source-graph-profile.json'), [demo] = graph.addons;
     graph.addons = [{...demo, tocPaths: ['Demo/Demo_Vanilla.toc']},
-      {...demo, logicalAddonId: 'authored/large', directory: 'Large', addonBaseName: 'Large', tocPaths: ['Large/Large.toc']}];
-    for (const [name, content] of [['Demo/Demo_Vanilla.toc', 'View.xml\nCore.lua'], ['Demo/View.xml', XML], ['Demo/Core.lua', 'Core=1'], ['Large/Large.toc', large]]) {
+      {...demo, logicalAddonId: 'authored/large', directory: 'Large', addonBaseName: 'Large', tocPaths: ['Large/Large.toc']},
+      {...demo, logicalAddonId: 'authored/edge', directory: 'Edge', addonBaseName: 'Edge', tocPaths: ['Edge/Edge_Vanilla.toc']}];
+    for (const [name, content] of [['Demo/Demo_Vanilla.toc', 'View.xml\nCore.lua'], ['Demo/View.xml', XML], ['Demo/Core.lua', 'Core=1'],
+      ['Large/Large.toc', large], ['Edge/Edge_Vanilla.toc', edge.padEnd(LIMIT)], ['Edge/Edge.lua', 'Edge=1']]) {
       fs.mkdirSync(path.dirname(path.join(root, name)), {recursive: true}); fs.writeFileSync(path.join(root, name), content);
     }
     const save = (name, value) => {const file = path.join(base, name); fs.writeFileSync(file, JSON.stringify(value)); return file;};
@@ -194,7 +197,8 @@ test('CLI accepts listed native sources, including a real oversized TOC, and fai
     assert.equal(accepted.status, 0, accepted.stderr); assert.equal(accepted.stderr, '');
     assert.equal(output.verdict, 'accepted-with-known-deviations'); assert.equal(output.aggregate.status, 'failed');
     assert.equal(output.knownDeviations['toc-size-limit'].files, 1);
-    for (const secret of ['Demo', 'Large', 'private-installation', base]) assert.equal(accepted.stdout.includes(secret), false, secret);
+    assert.equal(output.aggregate.languages.toc.syntaxAcceptedFiles, 2); assert.equal(output.aggregate.languages.lua.syntaxAcceptedFiles, 2);
+    for (const secret of ['Demo', 'Large', 'Edge', 'private-installation', base]) assert.equal(accepted.stdout.includes(secret), false, secret);
     const partial = run('--known-deviations', save('partial.json', list(entries[0])));
     assert.equal(partial.status, 1); assert.deepEqual(JSON.parse(partial.stdout).reasons, {'unlisted-deviation': 1});
     for (const result of [run(), run('--known-deviations', save('bad.json', list())), run('--known-deviations', path.join(base, 'absent.json'))]) {

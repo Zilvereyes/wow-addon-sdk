@@ -4,6 +4,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {getGraphRequest} from './selected-source-context.mjs';
+import {TOC_BYTES} from './selected-source-toc-limits.mjs';
 import {normalizeGraphPath} from './selected-source-profile.mjs';
 import {readBoundedFile} from './read-bounded-file.mjs';
 import {createWindowsPathInspector} from './selected-source-windows.mjs';
@@ -241,7 +242,7 @@ export async function createGraphFileHost(rootInput,context,{io=fs,now=()=>perfo
   }
   async function read(sourcePath,maximumBytes,track=false,oversizedToc=false){
     const extension=path.extname(sourcePath).toLowerCase();
-    const cap=extension==='.toc'?(oversizedToc?OVERSIZED_TOC_BYTES:8*1024*1024):oversizedToc?0:extension==='.xml'?4*1024*1024:
+    const cap=extension==='.toc'?(oversizedToc?OVERSIZED_TOC_BYTES:TOC_BYTES):oversizedToc?0:extension==='.xml'?4*1024*1024:
       extension==='.lua'?(request.luaInputProfile==='corpus-files'?128:4)*1024*1024:0;
     if(!Number.isSafeInteger(maximumBytes)||maximumBytes<1||maximumBytes>cap)fail('input');
     if(invalidSources.has(sourcePath))fail('changed','source-invalidated',{kind:'source',key:sourcePath});

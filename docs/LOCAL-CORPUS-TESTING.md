@@ -75,7 +75,11 @@ Synthetic tests cover BOM/mixed endings/Unicode, multiple variants, source priva
 }
 ```
 
-`cause` is `TOC0001`, `LUA0002`, `XML0002` or `toc-size-limit`; the last one has zero diagnostics. The digest covers the exact bytes the run analyzed. A TOC above the read limit is not analyzed. The guarded file host hashes it, up to 64 MiB, when the limit rejects it and again before the host closes. Review each entry before adding it: the tool checks the diagnostic code, not why the source is wrong. Keep the list outside the repository because it names installed files. The output contains only counts and these reason codes:
+`cause` is `TOC0001`, `LUA0002`, `XML0002` or `toc-size-limit`; the last one has zero diagnostics. The digest covers the exact bytes the run analyzed. A TOC above the read limit of 16 MiB is not analyzed. The guarded file host hashes it, up to 64 MiB, when the limit rejects it and again before the host closes. Review each entry before adding it: the tool checks the diagnostic code, not why the source is wrong. Keep the list outside the repository because it names installed files.
+
+For a TOC above 8 Mi characters, the run parses the whole file but does not keep custom `X-` fields other than `X-Embeds`. The graph does not use them. A TOC below the read limit can still exceed the worker's memory, time or reply limit, for example with very many short lines. That is a technical failure and cannot be a known deviation.
+
+The output contains only counts and these reason codes:
 
 | Reason | Meaning |
 | --- | --- |

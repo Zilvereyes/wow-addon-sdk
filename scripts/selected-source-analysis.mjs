@@ -5,6 +5,7 @@ import {validateXmlInlineProfile, verifyGraphXmlInlineLua, verifyLuaProjection} 
 import {verifyXmlSyntax} from './selected-source-syntax-validation.mjs';
 import {buildSourceLineIndex} from './source-line-index.mjs';
 import {emptyGraphCalls, graphApis} from './selected-source-analysis-receipts.mjs';
+import {TOC_BYTES, isCustomTocField, omitsCustomTocFields} from './selected-source-toc-limits.mjs';
 
 export {emptyGraphCalls, graphApis};
 export const exact = (value, keys) => assert.ok(value !== null && typeof value === 'object' && !Array.isArray(value) &&
@@ -39,7 +40,7 @@ export function snapshotGraphAnalysisRequest(input) {
     for (const key of fields) request[key] = key === 'content' ? input[key] : copy(input[key]);
     assert.ok(['toc', 'lua', 'xml'].includes(request.language));
     assert.ok(['bounded', 'corpus'].includes(request.luaProfile));
-    const maxUnits = request.language === 'toc' ? 8 * 1024 * 1024 :
+    const maxUnits = request.language === 'toc' ? TOC_BYTES :
       request.language === 'lua' && request.luaProfile === 'corpus' ? 32 * 1024 * 1024 : 1024 * 1024;
     assert.ok(typeof request.content === 'string' && request.content.length <= maxUnits);
     assert.ok(typeof request.sourcePath === 'string' && request.sourcePath.length > 0 && request.sourcePath.length <= 4096);
@@ -70,7 +71,8 @@ function verifyToc(parsed, content, filename) {
   exact(parsed, ['metadata', 'entries', 'diagnostics']);
   assert.equal(parsed.metadata.schemaVersion, 2); assert.equal(parsed.metadata.tocPath, filename);
   const lines = content.split(/\r\n|\r|\n/u);
-  assert.equal(parsed.entries.length, lines.length);
+  const reduced = omitsCustomTocFields(content);
+  if (!reduced) assert.equal(parsed.entries.length, lines.length);
   const suffixes = {Standard: ['retail', 'mainline'], Mainline: ['retail', 'mainline'], Classic: ['unknown', 'classic'],
     Vanilla: ['classic-era', 'classic'], TBC: ['tbc-classic', 'classic'], Wrath: ['wrath-classic', 'classic'],
     Cata: ['cataclysm-classic', 'classic'], Mists: ['mists-classic', 'classic'], WoWLabs: ['retail', 'mainline'],
@@ -118,6 +120,7 @@ function verifyToc(parsed, content, filename) {
     assert.equal(start.line, end.line); assert.ok(end.column >= start.column);
     return lines[start.line].slice(start.column, end.column);
   };
+  const fieldPattern = /^##\s*([Xx]-[A-Za-z0-9_][A-Za-z0-9_.-]*|[A-Za-z_][A-Za-z0-9_-]*)(\s*(?:\[[^\]]+\]\s*)*):(.*)$/u;
   const stack = [parsed]; let records = 0;
   while (stack.length) {
     assert.ok(++records <= 1000000);
@@ -126,18 +129,20 @@ function verifyToc(parsed, content, filename) {
     if (Object.hasOwn(value, 'file') && Object.hasOwn(value, 'range')) { slice(value); continue; }
     for (const child of Object.values(value)) stack.push(child);
   }
-  for (const [index, entry] of parsed.entries.entries()) {
-    assert.ok(['blank', 'comment', 'directive', 'file', 'invalid'].includes(entry.kind));
-    assert.equal(entry.raw, lines[index]); assert.equal(entry.source.range.start.line, index);
-    assert.equal(entry.source.range.start.column, 0); assert.equal(slice(entry.source), lines[index]);
+  let returned = 0;
+  for (let index = 0; index < lines.length; index++) {
     const original = lines[index].slice(0, 1024), bom = index === 0 && original.startsWith('\uFEFF') ? 1 : 0;
-    const effective = original.slice(bom);
-    if (lines[index].length > 1024) diagnostic('warning', 'TOC0005', 'Game client ignores text after character 1024', entry.source);
+    const effective = original.slice(bom), match = fieldPattern.exec(effective);
+    const header = match ? projection(match[2], index, bom + effective.indexOf(match[1]) + match[1].length) : null;
+    const whole = {file: filename, range: {start: {line: index, column: 0}, end: {line: index, column: lines[index].length}}};
+    if (lines[index].length > 1024) diagnostic('warning', 'TOC0005', 'Game client ignores text after character 1024', whole);
+    if (reduced && match && isCustomTocField(match[1]) && !header.clean.trim()) continue;
+    const entry = parsed.entries[returned++];
+    assert.ok(['blank', 'comment', 'directive', 'file', 'invalid'].includes(entry.kind));
+    assert.equal(entry.raw, lines[index]); assert.deepEqual(entry.source, whole);
     if (!effective.trim()) assert.equal(entry.kind, 'blank');
     else if (/^#{2,}\s*$/u.test(effective) || (effective.startsWith('#') && !effective.startsWith('##'))) assert.equal(entry.kind, 'comment');
     else if (effective.startsWith('##')) {
-      const match = /^##\s*([Xx]-[A-Za-z0-9_][A-Za-z0-9_.-]*|[A-Za-z_][A-Za-z0-9_-]*)(\s*(?:\[[^\]]+\]\s*)*):(.*)$/u.exec(effective);
-      const header = match ? projection(match[2], index, bom + effective.indexOf(match[1]) + match[1].length) : null;
       const plain = !match && !['[', ']', ':'].some(character => effective.includes(character));
       const field = plain ? tocFieldWithoutColon(effective) : null;
       if (plain && field === null) {assert.equal(entry.kind, 'comment'); continue;}
@@ -192,6 +197,7 @@ function verifyToc(parsed, content, filename) {
       if (/^\s+/u.test(expected.path)) diagnostic('warning', 'TOC0006', 'Leading whitespace belongs to the filename', entry.source);
     }
   }
+  assert.equal(parsed.entries.length, returned);
   assert.deepEqual(parsed.metadata.fileEntries, expectedFiles);
   assert.deepEqual(parsed.metadata.files, expectedFiles.map(row => row.path));
   assert.deepEqual(parsed.metadata.directives, expectedDirectives);

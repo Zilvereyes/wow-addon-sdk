@@ -4,6 +4,7 @@ import {createInterface} from 'node:readline';
 import {emptyGraphCalls} from './selected-source-analysis-receipts.mjs';
 import {createCorpusLuaThread, createXmlThread} from './selected-source-lua-thread.mjs';
 import {launcherRequestLimits} from './selected-source-launcher-limits.mjs';
+import {omitsCustomTocFields, withoutCustomTocFields} from './selected-source-toc-limits.mjs';
 
 function requireExports(sdk, ...names) {
   for (const name of names) {
@@ -51,8 +52,10 @@ async function analyze(request) {
   try {
     const {language, content, sourcePath, addonId, conditions} = request;
     let result;
-    if (language === 'toc') result = {language, parsed: call('parseToc', parseToc)(content, sourcePath)};
-    else if (language === 'lua') result = {language, result: call('analyzeLua', analyzeLua)(content, sourcePath,
+    if (language === 'toc') {
+      const parsed = call('parseToc', parseToc)(content, sourcePath);
+      result = {language, parsed: omitsCustomTocFields(content) ? withoutCustomTocFields(parsed) : parsed};
+    } else if (language === 'lua') result = {language, result: call('analyzeLua', analyzeLua)(content, sourcePath,
       {addonId, conditions, profile: request.luaProfile, allowShebang: request.allowShebang, context: {kind: 'chunk'}})};
     else {
       const syntax = call('parseXml', parseXml)(content, sourcePath, {namespaceAware: true});

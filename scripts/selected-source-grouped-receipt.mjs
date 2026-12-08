@@ -1,5 +1,6 @@
 /** Private receipt attestation from the native graph's verified inputs. */
 import path from 'node:path';
+import {TOC_BYTES} from './selected-source-toc-limits.mjs';
 import {createHash} from 'node:crypto';
 import {getGraphRequest} from './selected-source-context.mjs';
 import {graphHostBudget} from './selected-source-budget.mjs';
@@ -101,7 +102,8 @@ export async function verifyReceiptInputs(context, host, receipt) {
   for (const [id, key] of sourcePaths) {
     budget.use('sourceNodes', 1);
     const extension = path.extname(key).toLowerCase();
-    const cap = (extension === '.toc' ? 8 : extension === '.lua' && request.luaInputProfile === 'corpus-files' ? 128 : 4) * 1024 * 1024;
+    const cap = extension === '.toc' ? TOC_BYTES :
+      (extension === '.lua' && request.luaInputProfile === 'corpus-files' ? 128 : 4) * 1024 * 1024;
     const row = await host.readSource(key, cap);
     try {
       budget.retain(3, row.fingerprint.length);

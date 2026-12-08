@@ -4,6 +4,11 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Larger TOC files in the acceptance check (issue #80 A–D; repository tooling, SDK packages unchanged)
+
+- The selected-source scripts read a TOC of up to 16 MiB. The limit was 8 MiB, and an AddOn with a larger TOC was blocked. `toc-size-limit` now applies above 16 MiB.
+- For a TOC above 8 Mi characters, custom `X-` fields other than `X-Embeds` are parsed but not kept. Results for smaller files and the limits for memory, time and reply size do not change.
+
 ### One option for large files in the corpus check (issue #81 A–D; repository tooling, SDK packages unchanged)
 
 - Add the option `--include-large-files` to `scripts/inspect-addon-corpus.mjs`. It means exactly `--lua-input-profile corpus-files --max-file-bytes 33554432`, requires `--lua-analysis` and cannot be combined with those two options. The defaults do not change.
