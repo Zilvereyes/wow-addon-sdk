@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/** Read-only local TOC smoke test. Never execute or export third-party source. */
+/** Read-only local TOC smoke test. Never execute or export third-party source.
+ * Reports contain no file names unless the caller asks for them with --list-problems. */
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -16,6 +17,7 @@ const args = process.argv.slice(2);
 const rootArgument = args.shift();
 const limits = { '--max-entries': 100000, '--max-file-bytes': 8 * 1024 * 1024 };
 let requireAll = false;
+let listProblems = false;
 let luaEnabled = false;
 let xmlEnabled = false;
 let luaInputProfile = null;
@@ -28,6 +30,11 @@ let valid = Boolean(rootArgument && !rootArgument.startsWith('--'));
 while (args.length && valid) {
   const flag = args.shift();
   if (flag === '--require-all-parsers') { requireAll = true; continue; }
+  if (flag === '--list-problems') {
+    if (listProblems) { valid = false; break; }
+    listProblems = true;
+    continue;
+  }
   if (flag === '--lua-analysis') {
     if (luaEnabled) { valid = false; break; }
     luaEnabled = true;
@@ -81,7 +88,7 @@ while (args.length && valid) {
 }
 if (!valid || (luaInputProfile !== null && !luaEnabled) || (xmlProviderProfilePath !== null && !xmlEnabled) ||
     (xmlInlineProfilePath !== null && (!xmlEnabled || xmlProviderProfilePath === null))) {
-  console.error('Usage: node scripts/inspect-addon-corpus.mjs <AddOns-directory> [--max-entries N] [--max-file-bytes N] [--lua-analysis] [--lua-input-profile corpus-files] [--xml-analysis] [--xml-provider-profile <JSON-file>] [--xml-inline-lua-profile <JSON-file>] [--require-all-parsers] [--selection-profile <JSON-file>] [--condition-profile <JSON-file>] [--resolution-profile <JSON-file>]');
+  console.error('Usage: node scripts/inspect-addon-corpus.mjs <AddOns-directory> [--max-entries N] [--max-file-bytes N] [--lua-analysis] [--lua-input-profile corpus-files] [--xml-analysis] [--xml-provider-profile <JSON-file>] [--xml-inline-lua-profile <JSON-file>] [--require-all-parsers] [--list-problems] [--selection-profile <JSON-file>] [--condition-profile <JSON-file>] [--resolution-profile <JSON-file>]');
   process.exit(2);
 }
 
@@ -150,7 +157,30 @@ if (luaEnabled) report.luaAnalysis = {
   ...(luaInputProfile === 'corpus-files' ? { profile: 'corpus-files', transport: { strictUtf8: 0, bytePreserving: 0 } } : {}),
 };
 let incomplete = false;
-const fail = (reason, partial = false) => { failures.add(reason); incomplete ||= partial; };
+// Opt-in list for the owner of the files. The default report stays aggregate-only.
+const MAX_LISTED_PROBLEMS = 1000;
+const problems = [];
+let omittedProblems = 0, currentFile = null, currentFileListed = false;
+function startFile(relative) { currentFile = relative; currentFileListed = false; }
+function listProblem(line, text) {
+  if (!listProblems) return;
+  currentFileListed = true;
+  if (problems.length >= MAX_LISTED_PROBLEMS) { omittedProblems++; return; }
+  const file = currentFile.split(path.sep).join('/');
+  problems.push(`${file}${line === null ? '' : `:${line}`} ${text}`);
+}
+function listErrors(diagnostics) {
+  for (const { severity, code, message, source } of diagnostics) {
+    if (severity === 'error') listProblem(source.range.start.line + 1, `${severity} ${code}: ${message}`);
+  }
+}
+const fail = (reason, partial = false) => {
+  failures.add(reason); incomplete ||= partial;
+  // One line per blocked file; an error already listed for the file explains it better.
+  // The optional XML stages report their own failures in addition to any parser failure.
+  const optionalStage = reason.startsWith('xml-provider-') || reason.startsWith('xml-inline-lua-');
+  if (partial && !optionalStage && currentFile !== null && !currentFileListed) listProblem(null, `not fully checked: ${reason}`);
+};
 let discoveryComplete = false;
 const failDiscovery = (reason, partial = true) => { discoveryComplete = false; fail(reason, partial); };
 const selectionGroups = new Map();
@@ -356,6 +386,7 @@ function inspectToc(filename, folder, depth) {
     for (const field of ['checkedSourceReferences', 'conditionDescriptors', 'adapterDeclarations', 'savedVariableDeclarations']) {
       report[field] += metrics[field];
     }
+    listErrors(parsed.diagnostics);
     addCounts(report.diagnosticsByCode, metrics.diagnosticsByCode);
     addCounts(report.diagnosticsBySeverity, metrics.diagnosticsBySeverity);
     if (conditionProfile !== null) {
@@ -420,8 +451,10 @@ function walk(folder, depth = 0) {
       }
       if (extension !== 'toc') continue;
       // Never resolve or read file paths referenced by a TOC; only discovered TOCs.
+      startFile(path.relative(root, filename));
       inspectToc(filename, folder, depth);
     } catch { fail('read-or-invariant-failure', true); }
+    finally { currentFile = null; }
   }
 }
 
@@ -460,6 +493,7 @@ if (luaEnabled) {
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   try {
     for (const { filename, relative } of luaFiles) {
+      startFile(relative);
       counts.attempted++;
       let content;
       try {
@@ -549,6 +583,7 @@ if (luaEnabled) {
         }
         // Commit only after every diagnostic, source and late declaration has
         // validated. A bad file contributes no partial projection metrics.
+        listErrors(result.diagnostics);
         counts.checkedSourceReferences += checkedReferences;
         addCounts(counts.diagnosticsByCode, diagnosticsByCode);
         addCounts(counts.activation, activation);
@@ -567,7 +602,7 @@ if (luaEnabled) {
         if (!result.complete) counts.complete = false;
       } catch { counts.invariantFailures++; counts.complete = false; fail('lua-invariant-failure', true); }
     }
-  } finally { await worker.close(); }
+  } finally { currentFile = null; await worker.close(); }
   counts.diagnosticsByCode = Object.fromEntries(Object.entries(counts.diagnosticsByCode).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
 }
 // XML transport is deliberately fixed: strict UTF-8 (retaining BOM), a bounded
@@ -701,6 +736,7 @@ if (xmlEnabled) {
   }
   try {
     for (const [fileOrdinal, { filename, relative }] of xmlFiles.entries()) {
+      startFile(relative);
       counts.attempted++;
       if (providerCounts) providerCounts.attempted++;
       if (inlineCounts) inlineCounts.attemptedFiles++;
@@ -790,6 +826,7 @@ if (xmlEnabled) {
           }
           // Syntax projections and diagnostics form one validation transaction.
           // A late invalid map/code cannot retain an earlier metric prefix.
+          listErrors(result.diagnostics);
           counts.checkedSourceReferences += metrics.checkedSourceReferences;
           counts.checkedDecodedMappings += metrics.checkedDecodedMappings;
           addCounts(counts.diagnosticsByCode, diagnosticsByCode);
@@ -902,7 +939,7 @@ if (xmlEnabled) {
         }
       }
     }
-  } finally { await worker.close(); }
+  } finally { currentFile = null; await worker.close(); }
   counts.diagnosticsByCode = Object.fromEntries(Object.entries(counts.diagnosticsByCode).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
   if (providerCounts) providerCounts.diagnosticsByCode = Object.fromEntries(Object.entries(providerCounts.diagnosticsByCode).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
   if (providerCounts && providerCounts.validated === 0) {
@@ -988,5 +1025,6 @@ if (report.conditionEvaluation) report.conditionEvaluation.issuesByCode = Object
 report.failures = [...failures].sort();
 report.diagnosticsByCode = Object.fromEntries(Object.entries(report.diagnosticsByCode).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
 report.status = incomplete ? 'incomplete' : failures.size ? 'failed' : 'passed';
+if (listProblems) Object.assign(report, { omittedProblems, problems });
 console.log(JSON.stringify(report, null, 2));
 process.exitCode = failures.size ? 1 : 0;

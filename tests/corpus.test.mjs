@@ -434,3 +434,57 @@ test('over-budget directories are rejected before processing an unordered subset
   assert.equal(result.report.parsed.toc, 0);
   assert.ok(result.report.failures.includes('entry-limit'));
 }));
+
+test('--list-problems names files with errors or blocked checks and changes nothing else', () => fixture(root => {
+  const folder = path.join(root, 'My AddOn');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'Broken.toc'), '## Title: A\n## SavedVariables DB\n## SavedVariables: X, X\n');
+  fs.writeFileSync(path.join(folder, 'Broken.lua'), 'DB = 1\nlocal x = = 5\n');
+  fs.writeFileSync(path.join(folder, 'Broken.xml'), '<Ui>\n<Frame></Ui>');
+  fs.writeFileSync(path.join(folder, 'Encoding.lua'), Buffer.from([0x2D, 0x2D, 0xE9]));
+  fs.writeFileSync(path.join(folder, 'Encoding.xml'), Buffer.from([0x3C, 0xE9]));
+  fs.writeFileSync(path.join(folder, 'Good.lua'), 'Good = 1');
+  fs.writeFileSync(path.join(folder, 'Large.toc'), '#'.repeat(300));
+  fs.writeFileSync(path.join(folder, 'Warning.lua'), 'setfenv(1, {})');
+  const args = ['--lua-analysis', '--xml-analysis', '--max-file-bytes', '200'];
+  const plain = inspect(root, ...args), listed = inspect(root, ...args, '--list-problems');
+  assert.deepEqual(listed.report.problems.map(line => line.replace(/(error [A-Z]+\d+): .+/u, '$1')), [
+    'My AddOn/Broken.toc:2 error TOC0001',
+    'My AddOn/Large.toc not fully checked: oversized-toc',
+    'My AddOn/Broken.lua:2 error LUA0002',
+    'My AddOn/Encoding.lua not fully checked: lua-invalid-utf8',
+    'My AddOn/Broken.xml:2 error XML0002',
+    'My AddOn/Encoding.xml not fully checked: xml-invalid-utf8',
+  ]);
+  assert.equal(listed.report.omittedProblems, 0);
+  assert.equal(plain.report.luaAnalysis.diagnosticsByCode.LUA0004, 1);
+  assert.equal(listed.status, plain.status);
+  const { problems, omittedProblems, ...rest } = listed.report;
+  assert.deepEqual(rest, plain.report);
+  assert.doesNotMatch(plain.stdout + plain.stderr, /My AddOn|Broken|Encoding|Large/);
+  assert.equal(inspect(root, '--list-problems', '--list-problems').status, 2);
+}));
+
+test('--list-problems is bounded and empty when nothing is wrong', () => fixture(root => {
+  const toc = path.join(root, 'Seed.toc');
+  fs.writeFileSync(toc, '## Title: Fine\n');
+  assert.deepEqual(inspect(root, '--list-problems').report.problems, []);
+  fs.writeFileSync(toc, '## SavedVariables DB\n'.repeat(1005));
+  const { report } = inspect(root, '--list-problems');
+  assert.equal(report.problems.length, 1000);
+  assert.equal(report.omittedProblems, 5);
+  assert.equal(report.diagnosticsByCode.TOC0001, 1005);
+}));
+
+test('--list-problems excludes problems found only by the XML provider or inline Lua stages', () => fixture(root => {
+  fs.writeFileSync(path.join(root, 'Seed.toc'), '#');
+  // Valid XML whose OnLoad handler has no context in the profile below.
+  fs.writeFileSync(path.join(root, 'Context.xml'), '<Ui><Frame><Scripts><OnLoad>A=1</OnLoad></Scripts></Frame></Ui>');
+  fs.writeFileSync(path.join(root, 'Encoding.xml'), Buffer.from([0x3C, 0xE9]));
+  const profile = path.join(root, 'inline.json');
+  fs.writeFileSync(profile, JSON.stringify({ schemaVersion: 1, chunkContext: { kind: 'chunk' }, handlers: [] }));
+  const { report } = inspect(root, '--xml-analysis', '--xml-provider-profile', path.resolve('examples/xml-provider-profile.json'),
+    '--xml-inline-lua-profile', profile, '--list-problems');
+  assert.ok(report.failures.includes('xml-inline-lua-missing-context'));
+  assert.deepEqual(report.problems, ['Encoding.xml not fully checked: xml-invalid-utf8']);
+}));

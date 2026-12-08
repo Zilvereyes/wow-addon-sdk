@@ -17,6 +17,19 @@ npm run test:corpus -- '<local-Classic-Era-AddOns-directory>' --require-all-pars
 
 `scripts/Test-WoWAddonCore.ps1 -AddOnsPath '<directory>'` first runs the SDK gates and then this optional local check. `-SkipInstall` reuses the current installation. Node 22+ and PowerShell 7 are required for that wrapper; CI uses Node 22/24 and npm 10.9.2.
 
+## List the affected files
+
+```powershell
+node scripts/inspect-addon-corpus.mjs '<local-AddOns-directory>' --lua-analysis --xml-analysis --list-problems
+```
+
+`--list-problems` adds two fields at the end of the report. Everything else in the report, and the exit code, stays the same.
+
+- `problems` has one line for each TOC, Lua or XML parser error, with the path relative to the AddOns directory, the one-based line, the code and the message. A file that was blocked without such an error gets one line, `not fully checked`, with the reason. Warnings, skipped links, unreadable directories and problems found only by the optional XML provider or inline Lua stages are not listed.
+- `omittedProblems` counts the problems beyond the first 1,000.
+
+Add `--lua-input-profile corpus-files --max-file-bytes 33554432` to check most large Lua files too. The list names installed AddOns, so keep it private and publish only the default aggregate report.
+
 ## What the default inventory run checks
 
 1. Enumerate deterministically; skip file/directory links and junctions, reporting incomplete coverage.
@@ -24,7 +37,7 @@ npm run test:corpus -- '<local-Classic-Era-AddOns-directory>' --require-all-pars
 3. Parse via the public `parseToc()` API, retain every variant and count diagnostics by code/severity.
 4. Assert metadata schema 2, exact TOC identity, JSON roundtrip and bounds/order of all source references, including conditions and related diagnostics.
    The v0.3.2 adapter check also verifies derived declaration JSON, absence of empty provenance, exact descriptor fields and independent copies of condition values/ranges; it leaves the parser-reference visit counter unchanged.
-5. Emit aggregate JSON only: no absolute/relative paths, AddOn names, source text, variable names or diagnostic messages.
+5. Emit aggregate JSON only: no absolute/relative paths, AddOn names, source text, variable names or diagnostic messages. The exception is [`--list-problems`](#list-the-affected-files).
 6. Distinguish a passing TOC smoke test from full parsing. `parsed.lua` and `parsed.xml` remain zero unless their respective opt-ins are supplied; `fullParsing` remains false.
 
 Limits default to 100,000 visited entries, 8 MiB per TOC and depth 64. Override the first two with positive safe integers using `--max-entries N` and `--max-file-bytes N`. A limit, read failure or invariant failure produces incomplete coverage and nonzero exit; it cannot silently pass. Run against a stable installation without simultaneous file changes. Enumeration is bounded, but this is not a hostile-filesystem sandbox or a game loader emulator.
