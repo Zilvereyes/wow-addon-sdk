@@ -1,0 +1,269 @@
+# WoW AddOn SDK
+
+[English](README.md) · **Dansk**
+
+[![Licens: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**WoW AddOn SDK læser filerne i en AddOn til World of Warcraft og fortæller, hvad der er i dem, og hvor der er fejl.** Det sker uden at starte spillet og uden at køre AddOn'en.
+
+Det er et sæt byggeklodser til programmører, skrevet i TypeScript. Det er ikke selv en AddOn, og du skal ikke installere det i spillet.
+
+> **Status:** tidlig udgave, version 0.7.0. Den virker, men funktionerne kan stadig ændre sig før version 1.0. Den er ikke udgivet på npm, så du henter den fra GitHub.
+
+**På denne side:** [Hvad er det?](#hvad-er-det) · [Er det noget for mig?](#er-det-noget-for-mig) · [Prøv det](#prøv-det-på-5-minutter) · [Tjek din egen AddOn](#tjek-din-egen-addon) · [Brug det i kode](#brug-det-i-din-egen-kode) · [Hvad det ikke gør](#hvad-det-ikke-gør) · [Problemer](#almindelige-problemer) · [Ordliste](#ordliste)
+
+## Hvad er det?
+
+En **AddOn** er en lille udvidelse, der ændrer, hvordan World of Warcraft ser ud eller virker. Den er en mappe med tekstfiler, hovedsageligt af tre slags:
+
+| Fil | Hvad den bruges til | Eksempel |
+| --- | --- | --- |
+| `.toc` | Indholdsfortegnelsen: AddOn'ens navn, hvilken version af spillet den er lavet til, og hvilke filer der skal indlæses | `## Title: My AddOn` |
+| `.lua` | Programkoden, skrevet i sproget Lua | `MyAddonDB = {}` |
+| `.xml` | Beskrivelser af vinduer, knapper og andet på skærmen | `<Frame name="MyFrame"/>` |
+
+Et enkelt glemt tegn i en af filerne kan få en del af en AddOn til at holde op med at virke. SDK'et finder den slags fejl ved at læse teksten.
+
+**For eksempel** mangler tredje linje i denne `.toc`-fil et kolon efter `SavedVariables`:
+
+```text
+## Interface: 11509
+## Title: My AddOn
+## SavedVariables MyAddonDB
+Core.lua
+```
+
+SDK'et melder problemet, og hvor det er. Meldingerne er på engelsk; denne siger, at der mangler et kolon efter feltet `SavedVariables`:
+
+```text
+MyAddon/MyAddon.toc:3 error TOC0001: Missing colon after TOC field SavedVariables
+```
+
+### Hvad gør det helt præcist?
+
+Du giver SDK'et teksten fra en fil. Du får dette tilbage:
+
+- **Indholdet som data.** For en `.toc`-fil er det blandt andet spilversionerne, de filer, der skal indlæses, og navnene på de gemte indstillinger.
+- **De globale navne.** Det er navne i Lua-koden, som alle AddOns i spillet kan se. To AddOns, der bruger samme navn, kan ødelægge noget for hinanden.
+- **En liste over problemer.** Hvert problem har en kode, for eksempel `TOC0001`, en kort besked og det præcise sted i filen.
+
+SDK'ets pakker læser kun den tekst, du giver dem. De ændrer ikke dine filer, kører ikke AddOn'ens kode og har ingen forbindelse til spillet.
+
+## Er det noget for mig?
+
+| Du vil… | Passer det? |
+| --- | --- |
+| Spille med AddOns | Nej. Her er ikke noget, du kan installere i spillet. |
+| Skrive en AddOn og få hjælp, mens du skriver | Prøv VS Code-udvidelsen [Zilvereyes WoW TOC](https://github.com/Zilvereyes/vscode-wow-toc), som bruger dette SDK. |
+| Tjekke filerne i en AddOn fra kommandolinjen | Ja. Se [Tjek din egen AddOn](#tjek-din-egen-addon). |
+| Bygge en udvidelse til et redigeringsprogram, et kontrolprogram eller et andet værktøj til AddOns | Ja. Det er det, SDK'et er lavet til. |
+
+## Prøv det på 5 minutter
+
+Du behøver ikke have World of Warcraft for at prøve det.
+
+**1. Installer Node.js.** Node.js er det program, der kører SDK'et. Hent version 22 eller nyere fra [nodejs.org](https://nodejs.org/). Værktøjet `npm`, som bruges nedenfor, følger med.
+
+**2. Hent SDK'et.** Vælg **Code → Download ZIP** på [GitHub-siden](https://github.com/Zilvereyes/wow-addon-sdk), og pak filen ud. Bruger du Git, kan du køre dette i stedet:
+
+```powershell
+git clone https://github.com/Zilvereyes/wow-addon-sdk.git
+```
+
+**3. Åbn en terminal i mappen.** En terminal er et vindue, hvor du skriver kommandoer. I Windows 11 højreklikker du inde i den mappe, der indeholder `package.json`, og vælger **Åbn i Terminal**.
+
+**4. Gør SDK'et klar.** Kør de to kommandoer én ad gangen. Den første henter de dele, SDK'et har brug for. Den anden bygger det.
+
+```powershell
+npm ci --ignore-scripts --no-audit --no-fund
+```
+
+```powershell
+npm run build
+```
+
+**5. Læs eksemplet på en AddOn:**
+
+```powershell
+node examples/inspect-toc.mjs examples/ZilverUI/ZilverUI_Mainline.toc
+```
+
+Resultatet begynder sådan:
+
+```json
+{
+  "name": "ZilverUI",
+  "client": "retail",
+  "family": "mainline",
+  "interfaceVersions": [
+    "120100",
+    "120105"
+  ],
+```
+
+Det betyder, at AddOn'en hedder ZilverUI og er lavet til spillets nuværende hovedversion, kaldet Retail. Længere nede viser `files`, hvilke filer den indlæser, og `"diagnostics": []` til sidst betyder, at der ikke blev fundet problemer.
+
+## Tjek din egen AddOn
+
+Følg først trin 1–4 ovenfor. Skift stierne i eksemplerne ud med dine egne, og behold anførselstegnene, for stien indeholder som regel mellemrum.
+
+### Én `.toc`-fil
+
+```powershell
+node examples/inspect-toc.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns\MyAddon\MyAddon.toc"
+```
+
+Se på `diagnostics` til sidst i resultatet. Er den tom, blev der ikke fundet problemer. Ellers har hvert problem en besked (`message`) og en placering. **Placeringer tælles fra 0**, så `"line": 2` er tredje linje i filen.
+
+### En hel AddOns-mappe
+
+```powershell
+node scripts/inspect-addon-corpus.mjs "C:\Program Files (x86)\World of Warcraft\_classic_era_\Interface\AddOns" --lua-analysis --xml-analysis
+```
+
+Kommandoen finder alle `.toc`-, `.lua`- og `.xml`-filer i mappen og ændrer ingenting. Meget store filer bliver talt med, men ikke tjekket. En stor mappe kan tage et par minutter.
+
+Resultatet indeholder **kun samlede tal**. Det viser, hvor mange problemer der er, men ikke hvilke filer de er i:
+
+| I resultatet | Betydning |
+| --- | --- |
+| `files` | Hvor mange filer af hver slags der blev fundet |
+| `parsed` | Hvor mange af dem der blev tjekket, også filer med fejl |
+| `diagnosticsByCode` | Hvor mange gange hver problemkode forekom; der er en liste for hver filtype |
+| `status` | `passed`: alt blev tjekket, og der blev ikke fundet fejl. `incomplete`: noget kunne ikke tjekkes helt. `failed`: der blev fundet fejl. |
+| `failures` | Hvorfor status ikke er `passed` |
+
+`incomplete` og `failed` betyder ikke, at SDK'et er i stykker. De er almindelige for en stor mappe, fordi udgivne AddOns kan indeholde fejl, meget store filer eller kode, som ikke kan forstås helt uden at køre den. Se [test af lokale AddOns](docs/LOCAL-CORPUS-TESTING.md) (på engelsk) for alle muligheder.
+
+## Brug det i din egen kode
+
+Denne del er til dig, der kan lidt JavaScript. Pakkerne er ikke på npm endnu, så det er lettest at eksperimentere inde i SDK'ets mappe.
+
+Lav en fil med navnet `my-first-check.mjs` ved siden af `package.json`:
+
+```javascript
+import { parseToc } from '@wow-addon/toc-parser';
+import { analyzeLua } from '@wow-addon/lua-analysis';
+import { parseXml } from '@wow-addon/xml-parser';
+
+// Hver tekst herunder indeholder én fejl.
+const tocText = '## Interface: 11509\n## Title: My AddOn\n## SavedVariables MyAddonDB\nCore.lua\n';
+const luaText = 'MyAddonDB = {}\nlocal x = = 5\n';
+const xmlText = '<Ui><Frame name="MyFrame"></Ui>';
+
+// Den anden værdi er det filnavn, der vises i beskeder. Ingen fil bliver åbnet.
+const toc = parseToc(tocText, 'MyAddon/MyAddon.toc');
+const lua = analyzeLua(luaText, 'MyAddon/Core.lua', { addonId: 'MyAddon' });
+const xml = parseXml(xmlText, 'MyAddon/Frame.xml');
+
+console.log('Filer, der skal indlæses:', toc.metadata.files);
+
+for (const problem of [...toc.diagnostics, ...lua.diagnostics, ...xml.diagnostics]) {
+  const line = problem.source.range.start.line + 1; // Linjer tælles fra 0.
+  console.log(`${problem.source.file}:${line} ${problem.severity} ${problem.code}: ${problem.message}`);
+}
+```
+
+Kør den:
+
+```powershell
+node my-first-check.mjs
+```
+
+Den skriver:
+
+```text
+Filer, der skal indlæses: [ 'Core.lua' ]
+MyAddon/MyAddon.toc:3 error TOC0001: Missing colon after TOC field SavedVariables
+MyAddon/Core.lua:2 error LUA0002: Invalid syntax under the Lua 5.1 profile.
+MyAddon/Frame.xml:1 error XML0002: Invalid XML syntax or namespace constraints.
+```
+
+De tre fejl er et manglende kolon, et lighedstegn for meget og et `<Frame>`, der aldrig bliver lukket. Alle koder er forklaret i [oversigten over problemkoder](docs/DIAGNOSTIC-CODES.md) (på engelsk).
+
+### Pakkerne
+
+SDK'et er delt op i otte pakker, så et værktøj kan nøjes med det, det har brug for.
+
+| Pakke | Hvad den gør | Vigtigste funktioner |
+| --- | --- | --- |
+| `@wow-addon/toc-parser` | Læser `.toc`-filer | `parseToc` |
+| `@wow-addon/lua-analysis` | Tjekker Lua 5.1-kode og finder globale navne | `analyzeLua` |
+| `@wow-addon/xml-parser` | Læser XML-filer | `parseXml` |
+| `@wow-addon/xml-analysis` | Finder frames, filhenvisninger og indlejret Lua-kode i XML | `analyzeXml`, `mapXmlValueRanges` |
+| `@wow-addon/global-registry` | Samler globale navne og finder konflikter | `buildGlobalRegistry`, `listGlobals` |
+| `@wow-addon/toc-metadata-adapter` | Gør gemte indstillinger fra `.toc`-filer til globale navne og finder ud af, hvilke der gælder for en spilversion, ud fra regler, du selv angiver | `toGlobalDeclarations`, `buildTocGlobalRegistry`, `selectTocVariant`, `evaluateGlobalConditions`, `resolveGlobalRegistry` |
+| `@wow-addon/addon-metadata` | Fælles datatyper, der beskriver en AddOn | Mest typer |
+| `@wow-addon/diagnostics` | Fælles datatyper for problemer og placeringer | Kun typer |
+
+Ingen af dem er bundet til et bestemt redigeringsprogram. Placeringer er UTF-16-positioner, der tælles fra 0, og slutpositionen er ikke med i området. Det svarer til den måde, JavaScript-tekster og VS Code tæller på.
+
+## Hvad det ikke gør
+
+- **Det beviser ikke, at en AddOn virker i spillet.** Det finder fejl i, hvordan filerne er skrevet, ikke fejl i det, koden gør.
+- **Det retter eller ændrer ikke dine filer.**
+- **Det kender ikke alle spillets regler.** Når svaret afhænger af spilversionen, angiver du selv reglerne. Hvis SDK'et ikke kan vide noget, melder det, at det er ukendt, i stedet for at gætte.
+- **Pakkerne åbner ikke filer og følger ikke henvisninger mellem dem.** Det gør dit eget værktøj. I dette projekt ligger der testscripts, som gør det for hele AddOns-mapper.
+- **Det fortolker ikke alt i XML.** Det regner for eksempel ikke frame-navne ud, der bruger `$parent`.
+- **Det indeholder ikke Blizzards kode, billeder eller andre spilfiler.**
+
+## Almindelige problemer
+
+| Det ser du | Det gør du |
+| --- | --- |
+| `node` eller `npm` bliver ikke genkendt | Installer Node.js, luk terminalen, og åbn en ny. |
+| PowerShell skriver, at kørsel af scripts er slået fra | Skriv `npm.cmd` i stedet for `npm`. |
+| `npm` kan ikke finde `package.json` | Terminalen står i den forkerte mappe. Åbn den i den mappe, der indeholder `package.json`. |
+| `Cannot find package` eller `Cannot find module` | Kør begge kommandoer i trin 4 igen. |
+| `unreadable-root` | Stien til AddOns-mappen er forkert. Ret den, og behold anførselstegnene. |
+
+Sidder du stadig fast? [Opret en sag på GitHub](https://github.com/Zilvereyes/wow-addon-sdk/issues) med den kommando, du kørte, og den besked, du fik. Fjern først private oplysninger, for eksempel dit brugernavn i stier.
+
+## Ordliste
+
+| Ord | Betydning |
+| --- | --- |
+| SDK | Software development kit: færdige dele, som programmører bruger til at bygge deres egne værktøjer |
+| Pakke (*package*) | En af de dele |
+| Parse | At læse tekst og lave den om til data, som et program kan bruge |
+| Diagnostic | Et problem fundet i en fil, med kode, besked og placering |
+| Globalt navn | Et navn i Lua, som alle AddOns i spillet kan se |
+| Gemt indstilling (*saved variable*) | En værdi, som spillet gemmer for en AddOn, fra du logger ud, til du spiller igen |
+| Frame | Et vindue, en knap eller et andet element på spillets skærm |
+| Corpus | En stor samling rigtige filer, der bruges til test; her en mappe med AddOns |
+
+## Vil du bidrage?
+
+Kør disse kommandoer, før du åbner en pull request (et forslag til en ændring):
+
+```powershell
+npm run check:all
+```
+
+```powershell
+npm run api:extractor
+```
+
+```powershell
+npm run check:packages
+```
+
+`check:all` bygger projektet, kører testene og kontrollerer arkitektur, afhængigheder og offentligt API. GitHub kører de samme kontroller med Node.js 22 og 24 på Ubuntu og Windows.
+
+Resten af dokumentationen er på engelsk:
+
+| Læs mere | Om |
+| --- | --- |
+| [Contributing](CONTRIBUTING.md) | Regler for ændringer |
+| [Architecture](docs/ARCHITECTURE.md) | Hvordan pakkerne må afhænge af hinanden |
+| [API policy](docs/API-POLICY.md) | Hvad der kan ændre sig før version 1.0 |
+| [Changelog](CHANGELOG.md) | Hvad der er ændret |
+| [Version history and roadmap](docs/VERSION-HISTORY.md) | Hvad hver version tilføjede, med links til design og opgraderingsvejledninger |
+| [Editor integration](docs/EDITOR-CONSUMERS.md) | Hvordan VS Code-udvidelsen bruger SDK'et |
+| [Test on installed AddOns](docs/STAGE-7-ACCEPTANCE.md) | Resultater fra en rigtig Classic Era-installation med kendte afvigelser |
+
+## Licens
+
+Kildekoden er gratis at bruge under [MIT-licensen](LICENSE). Se også [licenser og materiale fra andre](docs/LICENSING-AND-THIRD-PARTY.md) (på engelsk). `package.json` i projektets hovedmappe er markeret med `"private": true`, kun for at hele projektet ikke ved en fejl bliver udgivet på npm.
+
+*World of Warcraft* og tilhørende navne er varemærker tilhørende Blizzard Entertainment. Dette er et uafhængigt fællesskabsprojekt, som ikke er tilknyttet, godkendt eller sponsoreret af Blizzard Entertainment.

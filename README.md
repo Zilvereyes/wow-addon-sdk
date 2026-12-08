@@ -1,5 +1,7 @@
 # WoW AddOn SDK
 
+**English** · [Dansk](README.da.md)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **WoW AddOn SDK reads the files of a World of Warcraft AddOn and tells you what is in them and where the mistakes are.** It does this without starting the game and without running the AddOn.
