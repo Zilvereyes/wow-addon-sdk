@@ -4,6 +4,12 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.8.0] - 2026-12-08
+
+This is the first version with package files, as a GitHub pre-release. It is not published on npm. See the [migration guide](docs/MIGRATION-v0.7-to-v0.8.md) for the changes that can affect your code.
+
 ### Larger TOC files in the acceptance check (issue #80 A–D; repository tooling, SDK packages unchanged)
 
 - The selected-source scripts read a TOC of up to 16 MiB. The limit was 8 MiB, and an AddOn with a larger TOC was blocked. `toc-size-limit` now applies above 16 MiB.
@@ -45,6 +51,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 - `parseToc()` returns a nonempty `##` line with no colon and no square bracket, such as `## Core ##`, as a `comment` entry. It previously returned an `invalid` entry and a `TOC0001` error.
 - A line that starts with a known field name but has no colon, such as `## SavedVariables MyDB`, remains `invalid` with `TOC0001`. Its message is now `Missing colon after TOC field <name>`. Other malformed lines are unchanged. No types or exports change.
 
+### Faster processing of large inputs (`@wow-addon/global-registry`, `@wow-addon/lua-analysis` and `@wow-addon/xml-analysis`; results unchanged)
+
+- `buildGlobalRegistry()` no longer searches all earlier declarations of a name to find a scope conflict. `analyzeLua()` and `mapXmlValueRanges()` also do less repeated work.
+
 ### Owner-specific inline handler contexts (issue #11 A–D; private tooling, SDK packages unchanged)
 
 - Add the optional field `owner` to a handler row in the private inline Lua profile. A row for the exact owner element is used before a row without `owner`. Without either, the body is still skipped and reported as missing context. Profiles without the field keep their behavior and normalized shape.
@@ -72,6 +82,8 @@ Changes are recorded by release. This project is in pre-1.0 development.
 ### Selected-source batch provenance (issue #11 step 7; private tooling)
 
 - Version the grouped batch receipt and bind it to the SDK commit/tracked diff, Node runtime, exact profile-file digests, Lua input mode and optional complete WoW client build identity. Include this identity in each group resume digest; keep all local paths and source bytes out of receipts.
+
+## Source versions 0.3.0 to 0.7.0 (not published)
 
 ### v0.7.0 explicit inline Lua (source version; not published)
 
@@ -207,7 +219,7 @@ Changes are recorded by release. This project is in pre-1.0 development.
 - Planned: client/TOC selection, condition provenance, tri-state evaluation and resolved global views through [v0.3.5 roadmap #7](https://github.com/Zilvereyes/wow-addon-sdk/issues/7) and [design issue #6](https://github.com/Zilvereyes/wow-addon-sdk/issues/6).
 - Under review: separating provider `GlobalDeclaration` input from consolidated `GlobalSymbol` output; not yet implemented in the v0.2.0 API.
 
-## [0.2.0] - 2026-11-15
+## 0.2.0 - 2026-11-15
 
 - Added standalone `@wow-addon/diagnostics` package with UTF-16 `SourcePosition` and `SourceRange`.
 - Added `@wow-addon/global-registry` and `@wow-addon/toc-metadata-adapter`.
@@ -216,10 +228,9 @@ Changes are recorded by release. This project is in pre-1.0 development.
 - Added source import-boundary audits, dependency-cruiser configuration, API declaration snapshots, tests and CI.
 - **Breaking:** `SourceRange` changed from flat coordinates to `{start:{line,column},end:{line,column}}`.
 
-## [0.1.0] - 2026-11-15
+## 0.1.0 - 2026-11-15
 
 - Initial prototype: TOC parser, metadata model and SavedVariables registry.
 
-[Unreleased]: https://github.com/Zilvereyes/wow-addon-sdk/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.2.0
-[0.1.0]: https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Zilvereyes/wow-addon-sdk/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.8.0
