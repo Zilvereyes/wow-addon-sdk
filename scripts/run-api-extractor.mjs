@@ -34,7 +34,8 @@ const packages = [
     'xml-parser',
     'xml-analysis',
     'file-references',
-    'luals-globals'
+    'luals-globals',
+    'game-api-names'
 ];
 
 // A successful CLI exit only proves report comparison when the reviewed entry,

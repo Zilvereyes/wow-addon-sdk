@@ -269,6 +269,20 @@ node examples/luals-globals/create.mjs "C:\Path\To\MyAddon" "C:\Path\To\OtherAdd
 
 The script reads only the files listed in each `.toc` file. Names that apply only to some game versions are left out. Frame names that start with `$parent` are worked out by the rules seen in the game. Templates are passed on in load order, with each AddOn's dependencies first. This function is also newer than version 0.8.0.
 
+### Names that the game provides
+
+The SDK does not include a list of the game's own functions, such as `CreateFrame`. No list that we could find may be copied freely. You can collect the names from your own game instead:
+
+1. Copy the folder `examples/game-api-names/SDKGameApiDump` into the game's `Interface/AddOns` folder. Close the game first.
+2. Start the game with only this AddOn enabled, and log in. Then log out, or type `/reload`.
+3. Turn the saved file into JSON:
+
+```powershell
+node examples/game-api-names/convert.mjs "C:\Path\To\WTF\Account\MyAccount\SavedVariables\SDKGameApiDump.lua" --out game-api.json
+```
+
+`readGameApiNames` reads the JSON file again, and `toGameApiDeclarations` gives the names to the global registry with the kind `game-api`. Each name records the game version and build it came from. The file describes only that build, so collect it again after a patch. Keep the file to yourself. Read more in [the example's guide](examples/game-api-names/README.md). This package is also newer than version 0.8.0.
+
 ### Install it in your own project
 
 The packages are not on npm, so you install them from files:
@@ -293,7 +307,7 @@ If you used an earlier version, read [what changed from 0.7 to 0.8](docs/MIGRATI
 
 ### The packages
 
-The SDK is split into ten packages, so a tool can use only what it needs. `file-references` and `luals-globals` are not in the 0.8.0 release.
+The SDK is split into eleven packages, so a tool can use only what it needs. `file-references`, `luals-globals` and `game-api-names` are not in the 0.8.0 release.
 
 | Package | What it does | Main functions |
 | --- | --- | --- |
@@ -303,6 +317,7 @@ The SDK is split into ten packages, so a tool can use only what it needs. `file-
 | `@wow-addon/xml-analysis` | Finds frames, file references and embedded Lua code in XML | `analyzeXml`, `mapXmlValueRanges` |
 | `@wow-addon/file-references` | Finds missing files and wrong upper/lower case in paths | `checkFileReferences` |
 | `@wow-addon/luals-globals` | Writes the global names of AddOns in a file for Lua Language Server | `createLuaLsGlobals` |
+| `@wow-addon/game-api-names` | Reads the names that the game provides, collected from your own game | `parseGameApiDump`, `readGameApiNames`, `toGameApiDeclarations` |
 | `@wow-addon/global-registry` | Collects global names and finds conflicts | `buildGlobalRegistry`, `listGlobals` |
 | `@wow-addon/toc-metadata-adapter` | Turns saved settings from `.toc` files into global names, and works out which apply to a game version using rules you supply | `toGlobalDeclarations`, `buildTocGlobalRegistry`, `selectTocVariant`, `evaluateGlobalConditions`, `resolveGlobalRegistry` |
 | `@wow-addon/addon-metadata` | Shared data types that describe an AddOn | Mostly types |

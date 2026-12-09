@@ -44,8 +44,8 @@ export interface GlobalDeclaration {
     source: SourceReference;
 }
 
-// @beta (undocumented)
-export type GlobalKind = 'saved-variable' | 'frame' | 'lua-global';
+// @beta
+export type GlobalKind = 'saved-variable' | 'frame' | 'lua-global' | 'game-api';
 
 // @beta (undocumented)
 export interface GlobalRegistry {

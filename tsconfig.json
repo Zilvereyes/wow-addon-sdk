@@ -30,6 +30,9 @@
     },
     {
       "path": "./packages/luals-globals"
+    },
+    {
+      "path": "./packages/game-api-names"
     }
   ]
 }

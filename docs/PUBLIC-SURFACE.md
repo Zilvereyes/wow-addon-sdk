@@ -1,8 +1,8 @@
 # Public surface review: frozen core and approved extensions
 
-Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for 78 across the same eight workspaces. The ninth workspace, `file-references`, adds five, for 83. The tenth, `luals-globals`, adds five more, for 88. Two XML template types bring the total to **90 overall: 18 runtime values/functions and 72 type-only contracts**. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
+Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for 78 across the same eight workspaces. The ninth workspace, `file-references`, adds five, for 83. The tenth, `luals-globals`, adds five more, for 88. Two XML template types bring the total to 90. The eleventh workspace, `game-api-names`, adds six, for **96 overall: 21 runtime values/functions and 75 type-only contracts**. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
 
-The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax, fourteen XML analysis, five file reference and five Lua Language Server exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
+The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax, fourteen XML analysis, five file reference, five Lua Language Server and six game API names exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
 
 ## Diagnostics: five shared contracts
 
@@ -177,6 +177,21 @@ The function lists folders and opens each file to see whether it can be read. It
 | `createLuaLsGlobals` | Turn `GlobalDeclaration[]` into a `---@meta` file |
 
 By default, `unconditional` and `unknown` names are included. Names that are not valid in Lua 5.1 are left out, and so is `goto`: it is valid in Lua 5.1, but Lua Language Server reports `goto = nil` as a syntax error unless it is set to Lua 5.1. Every name is typed `any`; frame types need WoW API definitions ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). The text is the same for the same input, so a caller can compare it with the saved file before writing. The function writes no files and does not change editor settings.
+
+## Game API names: six approved exports
+
+[Approved in issue #85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85). These belong only to `@wow-addon/game-api-names`, which is not in v0.8.0. No other package imports it. `global-registry` also gains the `GlobalKind` member `game-api`; see the [migration note](MIGRATION-GAME-API-KIND.md).
+
+| Export | Consumer need / disposition |
+| --- | --- |
+| `GameApiValueType` | Tell apart the Lua types of the game's names |
+| `GameApiName` | Read one name and its type; a name with one dot is a function in a global table |
+| `GameApiNames` | Read the game version, build, interface number, project ID, how and when the names were collected, and the names |
+| `parseGameApiDump` | Turn the dump AddOn's saved variables into `GameApiNames` |
+| `readGameApiNames` | Check a value read from a JSON file and copy it |
+| `toGameApiDeclarations` | Turn the top-level names into `GlobalDeclaration[]` with kind `game-api` and add-on ID `game@<version>.<build>` |
+
+The functions throw `TypeError` for input that is not exactly in the expected form. A dump made while other AddOns were loaded is rejected; an enabled load-on-demand AddOn that has not loaded is not counted, because it cannot add globals. The interface number is the one the game reported, not a TOC value. Source positions point to the start of the caller's file label. The package reads no files and ships no game data.
 
 ## Compatibility disposition
 

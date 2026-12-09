@@ -37,7 +37,7 @@ test('whitespace-only CSV cell reports the position after whitespace', () => {
 });
 // Execute the actual audit on a synthetic workspace, including the approved
 // optional Lua extension without changing the five core dependency boundaries.
-const packages = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis','file-references','luals-globals'];
+const packages = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis','file-references','luals-globals','game-api-names'];
 function auditWithSource(packageName, contents, dependencies, mutate = () => {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wow-sdk-audit-'));
   try {
@@ -236,7 +236,7 @@ test('public export gate rejects additional conditional entry points under the p
   }
 });
 
-test('XML provider root exports and SDK license remain part of the ten-package gate', () => {
+test('XML provider root exports and SDK license remain part of the eleven-package gate', () => {
   const extra = auditPublicExports(root => {
     const file = path.join(root, 'packages/xml-analysis/package.json');
     const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -278,10 +278,10 @@ function auditApiSnapshots(mutate = () => {}) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 
-test('API gate preserves 90 beta exports and the provider runtime/type split even if copied baselines are changed too', () => {
+test('API gate preserves 96 beta exports and the provider runtime/type split even if copied baselines are changed too', () => {
   const valid = auditApiSnapshots();
   assert.equal(valid.status, 0, valid.stderr);
-  assert.match(valid.stdout, /90 beta exports \(18 runtime, 72 type-only\)/);
+  assert.match(valid.stdout, /96 beta exports \(21 runtime, 75 type-only\)/);
   for (const alter of [
     declarations => declarations.replace('@beta', '@public'),
     declarations => declarations + '/** @beta */\nexport interface UnreviewedProviderExport {}\n',

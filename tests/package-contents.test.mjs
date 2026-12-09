@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validatePackageContents } from '../scripts/check-package-contents.mjs';
 
-const names = ['diagnostics', 'addon-metadata', 'toc-parser', 'global-registry', 'toc-metadata-adapter', 'lua-analysis', 'xml-parser', 'xml-analysis', 'file-references', 'luals-globals'];
+const names = ['diagnostics', 'addon-metadata', 'toc-parser', 'global-registry', 'toc-metadata-adapter', 'lua-analysis', 'xml-parser', 'xml-analysis', 'file-references', 'luals-globals', 'game-api-names'];
 const listing = () => names.map(name => ({
   name: `@wow-addon/${name}`, version: '0.3.0',
   files: ['LICENSE', 'dist/index.d.ts', 'dist/index.js', 'package.json',
@@ -17,7 +17,7 @@ test('package gate accepts five frozen core payloads and the approved Lua/XML sy
 
 test('XML provider requires its exact four-file payload without helper, backend or source leakage', () => {
   const absent = listing().filter(item => item.name !== '@wow-addon/xml-analysis');
-  assert.match(validatePackageContents(absent, '0.3.0').join('\n'), /expected ten|xml-analysis: expected exactly one package/);
+  assert.match(validatePackageContents(absent, '0.3.0').join('\n'), /expected eleven|xml-analysis: expected exactly one package/);
   for (const file of ['LICENSE', 'dist/index.js', 'dist/index.d.ts']) {
     const missing = listing(); missing[7].files = missing[7].files.filter(item => item.path !== file);
     assert.match(validatePackageContents(missing, '0.3.0').join('\n'), /xml-analysis: missing/);

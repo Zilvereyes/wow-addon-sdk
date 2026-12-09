@@ -10,9 +10,12 @@ export type ActivationState = 'unconditional' | 'conditional' | 'unknown';
  */
 export type ResolvedAvailability = 'active' | 'inactive' | 'unknown';
 /**
+ * `game-api` marks a name that the game provides, such as one read by
+ * `@wow-addon/game-api-names`.
+ *
  * @beta
  */
-export type GlobalKind = 'saved-variable' | 'frame' | 'lua-global';
+export type GlobalKind = 'saved-variable' | 'frame' | 'lua-global' | 'game-api';
 /**
  * @beta
  */

@@ -24,6 +24,10 @@ The five original core packages retain no third-party runtime dependency. The se
 
 `@wow-addon/luals-globals` has no third-party dependency. It does not include or download Lua Language Server.
 
+## Game API names
+
+`@wow-addon/game-api-names` has no third-party dependency and contains no game data. The available lists of WoW API names were checked in [issue #85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85): some have no license, some are Blizzard's UI source, and Warcraft Wiki's CC BY-SA terms do not fit MIT packages. The SDK therefore ships a small self-written dump AddOn, `examples/game-api-names/SDKGameApiDump`, which each user runs in their own game. The resulting file stays with that user. Do not commit such a file, attach it to an issue or include it in a package; tests use small made-up files.
+
 ## Approved optional XML runtime dependencies
 
 The user approved XML A–F on 2026-11-17. The seventh workspace, `@wow-addon/xml-parser`, directly pins `saxes` 6.0.0 (ISC) and `xmlchars` 2.2.0 (MIT), alongside the SDK diagnostics package. Saxes declares `xmlchars: ^2.2.0`; the direct exact pin and lockfile retain the reviewed resolution. Existing core/Lua packages gain no dependency. No backend source is bundled, vendored or patched.
