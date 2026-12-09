@@ -22,6 +22,8 @@ The five original core packages retain no third-party runtime dependency. The se
 
 `@wow-addon/file-references` has no third-party runtime dependency. It uses the file system modules that are part of Node.js. `@types/node` and its dependency `undici-types` (both MIT) are used only when the SDK is built and are not included in any package.
 
+`@wow-addon/luals-globals` has no third-party dependency. It does not include or download Lua Language Server.
+
 ## Approved optional XML runtime dependencies
 
 The user approved XML A–F on 2026-11-17. The seventh workspace, `@wow-addon/xml-parser`, directly pins `saxes` 6.0.0 (ISC) and `xmlchars` 2.2.0 (MIT), alongside the SDK diagnostics package. Saxes declares `xmlchars: ^2.2.0`; the direct exact pin and lockfile retain the reviewed resolution. Existing core/Lua packages gain no dependency. No backend source is bundled, vendored or patched.

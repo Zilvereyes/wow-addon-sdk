@@ -33,7 +33,8 @@ const packages = [
     'lua-analysis',
     'xml-parser',
     'xml-analysis',
-    'file-references'
+    'file-references',
+    'luals-globals'
 ];
 
 // A successful CLI exit only proves report comparison when the reviewed entry,

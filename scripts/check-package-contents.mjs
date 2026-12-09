@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const names = ['diagnostics', 'addon-metadata', 'toc-parser', 'global-registry', 'toc-metadata-adapter', 'lua-analysis', 'xml-parser', 'xml-analysis', 'file-references'];
+const names = ['diagnostics', 'addon-metadata', 'toc-parser', 'global-registry', 'toc-metadata-adapter', 'lua-analysis', 'xml-parser', 'xml-analysis', 'file-references', 'luals-globals'];
 const expectedFiles = ['LICENSE', 'dist/index.d.ts', 'dist/index.js', 'package.json'];
 
 export function validatePackageContents(listing, version) {
@@ -16,7 +16,7 @@ export function validatePackageContents(listing, version) {
     listing = Object.values(listing);
   }
   if (!Array.isArray(listing)) return ['npm pack did not return an array'];
-  if (listing.length !== names.length) errors.push('expected nine workspace packages');
+  if (listing.length !== names.length) errors.push('expected ten workspace packages');
   for (const name of names) {
     const matches = listing.filter(item => item.name === `@wow-addon/${name}`);
     if (matches.length !== 1) { errors.push(`${name}: expected exactly one package`); continue; }
@@ -50,7 +50,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
         const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
         const errors = validatePackageContents(JSON.parse(result.stdout), manifest.version);
         if (errors.length) { errors.forEach(error => console.error(`PACKAGE ERROR: ${error}`)); process.exitCode = 1; }
-        else console.log('Package contents PASS: five four-file core packages, one six-file Lua extension, one five-file XML syntax extension, one four-file XML provider and one four-file file reference package, all including LICENSE');
+        else console.log('Package contents PASS: five four-file core packages, one six-file Lua extension, one five-file XML syntax extension, one four-file XML provider, one four-file file reference package and one four-file Lua Language Server package, all including LICENSE');
       } catch (error) { console.error(`Package validation failed: ${error.message}`); process.exitCode = 1; }
     }
   }
