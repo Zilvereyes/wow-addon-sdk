@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Evidence for `$parent` names and XML templates (issue #79; documentation only, SDK packages unchanged)
+
+- Record how Classic Era 1.15.9 (build 71313) names frames that start with `$parent`, and frames that come from XML templates. The SDK does not use these results yet. Other game versions were not tested.
+
 ### Global names for Lua Language Server (issue #84 A–D; new package `@wow-addon/luals-globals`)
 
 - Add `createLuaLsGlobals(declarations, options?)`. It turns the global names that the TOC, Lua and XML analysis find into a `---@meta` file for Lua Language Server. It writes no files and changes no editor settings.
