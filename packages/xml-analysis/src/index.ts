@@ -17,11 +17,32 @@ export interface XmlAnalysisPolicy {
   readonly handlerContainers: readonly XmlElementSelector[];
   readonly handlerElements: readonly XmlElementSelector[];
 }
+/**
+ * A named frame that a template creates in every frame that inherits it.
+ * `name` is the text after a leading `$parent` when `parentRelative` is true,
+ * and the whole name otherwise. It is null when the name cannot be resolved.
+ * `parent` is the index of the nearest named child above this one, or null
+ * for the inheriting frame itself. @beta
+ */
+export interface XmlTemplateChild {
+  readonly name: string | null;
+  readonly parentRelative: boolean;
+  readonly parent: number | null;
+  readonly source: SourceReference;
+}
+/** A template (`virtual="true"`), with the children of the templates it inherits included. @beta */
+export interface XmlTemplate {
+  readonly name: string;
+  readonly children: readonly XmlTemplateChild[];
+  readonly source: SourceReference;
+}
 /** Caller-owned inventory identity and inherited restrictions, copied per call. @beta */
 export interface XmlAnalysisOptions {
   readonly addonId: string;
   readonly policy: XmlAnalysisPolicy;
   readonly conditions?: readonly ConditionDescriptor[];
+  /** Templates from files that were loaded earlier, in load order, such as an earlier result's `templates`. */
+  readonly templates?: readonly XmlTemplate[];
 }
 /** Unresolved frame/template fact; an optional declaration always has unknown activation. @beta */
 export interface XmlFrameCandidate {
@@ -55,6 +76,8 @@ export interface XmlAnalysisResult {
   readonly scripts: readonly XmlInlineScript[];
   readonly declarations: readonly GlobalDeclaration[];
   readonly diagnostics: readonly Diagnostic[];
+  /** The input templates followed by this file's templates. A later template replaces one with the same name. */
+  readonly templates: readonly XmlTemplate[];
 }
 
 type RecordValue = Record<string, unknown>;
@@ -121,6 +144,11 @@ function copySource(source: SourceReference): SourceReference {
  * warning from the XML parser is passed on and does not change completeness.
  * Returned nested records are independently owned, not runtime frozen. Inline
  * bodies are not parsed as Lua.
+ * A name that starts with `$parent`, and the named children of inherited
+ * templates, give declarations by the rules observed on Classic Era 1.15.9
+ * (see docs/PARENT-NAMES-CLIENT-PROBE.md). Only templates defined earlier in
+ * the file or given in `templates` are used. Names that depend on untested
+ * rules or unknown templates get no declaration.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */
@@ -128,7 +156,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
   const file = typeof sourcePath === 'string' ? sourcePath : '';
   const anchor: SourceReference = { file, range: { start: { line: 0, column: 0 }, end: { line: 0, column: 0 } } };
   const empty = (diagnostics: Diagnostic[]): XmlAnalysisResult =>
-    ({ schemaVersion: 1, complete: false, frames: [], references: [], scripts: [], declarations: [], diagnostics });
+    ({ schemaVersion: 1, complete: false, frames: [], references: [], scripts: [], declarations: [], diagnostics, templates: [] });
   const messages: Record<string, string> = {
     XUI0001: 'Invalid XML analysis input projection.',
     XUI0002: 'XML syntax backend projection is unavailable.',
@@ -137,6 +165,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
   };
   const failed = (code: string) => empty([{ code, severity: 'error', message: messages[code]!, source: copySource(anchor) }]);
   let addonId: string, conditions: ConditionDescriptor[], policy: Record<typeof roles[number], Set<string>>;
+  let inputTemplates: XmlTemplate[];
   try {
     if (typeof content !== 'string' || !file || !record(options)) throw new Failure('XUI0001');
     let units = 0, entries = 0;
@@ -177,6 +206,22 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         for (const value of selectedValues) values.push(consume(value));
         const source = sourceSnapshot(own(condition, 'source'), consume);
         conditions.push({ providerId, name, raw, values, source });
+      }
+    }
+    inputTemplates = [];
+    if (Object.hasOwn(options, 'templates')) {
+      for (const template of optionArray(options.templates, 50000, entry)) {
+        const name = consume(own(template, 'name'));
+        if (!name) throw new Failure('XUI0001');
+        const children: XmlTemplateChild[] = [];
+        for (const [index, child] of optionArray(own(template, 'children'), 50000, entry).entries()) {
+          const nameValue = own(child, 'name'), parentRelative = own(child, 'parentRelative'), parent = own(child, 'parent');
+          const childName = nameValue === null ? null : consume(nameValue);
+          if (typeof parentRelative !== 'boolean' ||
+              !(parent === null || (Number.isSafeInteger(parent) && (parent as number) >= 0 && (parent as number) < index))) throw new Failure('XUI0001');
+          children.push({ name: childName, parentRelative, parent: parent as number | null, source: sourceSnapshot(own(child, 'source'), consume) });
+        }
+        inputTemplates.push({ name, children, source: sourceSnapshot(own(template, 'source'), consume) });
       }
     }
   } catch (error) { return failed(error instanceof Failure ? error.code : 'XUI0001'); }
@@ -354,6 +399,116 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
       a.name.namespaceUri === null && a.name.prefix === null && a.name.localName === name)?.value;
     const texts = new Map<number, XmlText[]>(), children = new Set<number>(), frameIndices = new Set<number>();
     for (const element of syntax.elements) if (element.parentIndex !== null) children.add(element.parentIndex);
+    // $parent names and templates. See docs/PARENT-NAMES-CLIENT-PROBE.md for the observed rules.
+    const elements = syntax.elements, isFrame = elements.map((element, i) => i > 0 && matches(element, 'frameElements'));
+    const isVirtual = (i: number): boolean => !!isFrame[i] && attribute(elements[i]!, 'virtual')?.value === 'true';
+    // Nearest frame ancestor; whether a named non-frame element lies between; whether inside a template.
+    const frameParent: (number | null)[] = [], opaque: boolean[] = [], inTemplate: boolean[] = [];
+    const kids: number[][] = elements.map(() => []);
+    for (const [i, element] of elements.entries()) {
+      const p = element.parentIndex;
+      if (p === null) { frameParent.push(null); opaque.push(false); inTemplate.push(false); continue; }
+      kids[p]!.push(i);
+      if (isFrame[p]) { frameParent.push(p); opaque.push(false); inTemplate.push(inTemplate[p]! || !!isVirtual(p)); }
+      else { frameParent.push(frameParent[p]!); opaque.push(opaque[p]! || (p > 0 && !!attribute(elements[p]!, 'name'))); inTemplate.push(inTemplate[p]!); }
+    }
+    const resolved: (string | null)[] = [];
+    const leading = /^\$parent/iu;
+    // What `$parent` becomes in a frame whose nearest frame ancestor is f.
+    function prefixAt(f: number): string | null {
+      for (;;) {
+        const name = attribute(elements[f]!, 'name');
+        if (name) return name.value ? resolved[f] ?? null : null;
+        if (attribute(elements[f]!, 'parent') || opaque[f]) return null;
+        const p = frameParent[f];
+        if (p === null || p === undefined) return 'Top';
+        f = p;
+      }
+    }
+    function nameOf(i: number, value: string): string | null {
+      if (!leading.test(value)) return value;
+      const rest = value.slice(7), p = frameParent[i], parentAttribute = attribute(elements[i]!, 'parent');
+      if (opaque[i]) return null;
+      if (p === null || p === undefined) {
+        if (!parentAttribute) return 'Top' + rest;
+        return parentAttribute.value && !parentAttribute.value.includes('$') ? parentAttribute.value + rest : null;
+      }
+      if (parentAttribute) return null;
+      const prefix = prefixAt(p);
+      return prefix === null ? null : prefix + rest;
+    }
+    const templates = new Map<string, XmlTemplate>();
+    for (const template of inputTemplates) { templates.delete(template.name); templates.set(template.name, template); }
+    const ownTemplates = new Set<XmlTemplate>();
+    const inheritedNames = (i: number) => (attribute(elements[i]!, 'inherits')?.value ?? '').split(',').map(value => value.trim()).filter(Boolean);
+    function inherit(i: number, entries: XmlTemplateChild[], anchor: number | null) {
+      for (const name of inheritedNames(i)) {
+        const template = templates.get(name);
+        if (!template) continue;
+        const offset = entries.length;
+        for (const child of template.children) {
+          count(); entries.push({ name: child.name, parentRelative: child.parentRelative,
+            parent: child.parent === null ? anchor : child.parent + offset, source: copySource(child.source) });
+        }
+      }
+    }
+    function defineTemplate(t: number, name: XmlValue) {
+      const entries: XmlTemplateChild[] = [];
+      inherit(t, entries, null);
+      // Preorder walk, so that every entry's parent comes before it.
+      const stack: [number, number | null][] = kids[t]!.map(k => [k, null] as [number, number | null]).reverse();
+      while (stack.length) {
+        const [d, anchor] = stack.pop()!;
+        let below = anchor;
+        const element = elements[d]!, childName = attribute(element, 'name');
+        if (isFrame[d]) {
+          if (isVirtual(d)) continue;
+          if (childName && childName.value) {
+            const relative = leading.test(childName.value);
+            const unknown = relative && !!attribute(element, 'parent');
+            count(); entries.push({ name: unknown ? null : relative ? childName.value.slice(7) : childName.value,
+              parentRelative: relative, parent: anchor, source: copySource(childName.source) });
+            below = entries.length - 1;
+          } else if (childName || attribute(element, 'parent')) {
+            count(); entries.push({ name: null, parentRelative: true, parent: anchor, source: copySource(element.source) });
+            below = entries.length - 1;
+          }
+          inherit(d, entries, below);
+        } else if (childName) {
+          count(); entries.push({ name: null, parentRelative: true, parent: anchor, source: copySource(element.source) });
+          below = entries.length - 1;
+        }
+        for (const k of [...kids[d]!].reverse()) stack.push([k, below]);
+      }
+      count();
+      const template: XmlTemplate = { name: name.value, children: entries, source: copySource(elements[t]!.source) };
+      templates.delete(name.value); templates.set(name.value, template); ownTemplates.add(template);
+    }
+    function declare(name: string, source: SourceReference) {
+      count();
+      const copied = conditions.map(condition => {
+        count(); return { providerId: condition.providerId, name: condition.name, raw: condition.raw, source: copySource(condition.source),
+          values: condition.values.map(value => { count(); return value; }) };
+      });
+      declarations.push({ name, addonId, kind: 'frame', activationState: 'unknown', source: copySource(source),
+        ...(copied.length ? { conditions: copied } : {}) });
+    }
+    // Declarations for the template children that frame i creates.
+    function instantiate(i: number) {
+      const anchor = prefixAt(i);
+      for (const name of inheritedNames(i)) {
+        const template = templates.get(name);
+        if (!template) continue;
+        const names: (string | null)[] = [];
+        for (const child of template.children) {
+          count();
+          const base = child.parent === null ? anchor : names[child.parent] ?? null;
+          const value = child.name === null ? null : !child.parentRelative ? child.name : base === null ? null : base + child.name;
+          names.push(value);
+          if (value && !value.includes('$')) declare(value, child.source);
+        }
+      }
+    }
     for (const text of syntax.text) { const group = texts.get(text.parentIndex) ?? []; group.push(text); texts.set(text.parentIndex, group); }
     function body(element: XmlElement, i: number, kind: XmlInlineScript['kind']) {
       count();
@@ -376,16 +531,13 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         count(); frameIndices.add(i);
         const name = attribute(element, 'name'), virtual = attribute(element, 'virtual'), inherits = attribute(element, 'inherits');
         let declarationIndex: number | null = null;
+        resolved[i] = name && name.value && !inTemplate[i] ? nameOf(i, name.value) : null;
         if (virtual && virtual.value !== 'true' && virtual.value !== 'false') warning(element);
-        else if (name && name.value && !name.value.includes('$') && (!virtual || virtual.value === 'false')) {
-          count(); declarationIndex = declarations.length;
-          const copied = conditions.map(condition => {
-            count(); return { providerId: condition.providerId, name: condition.name, raw: condition.raw, source: copySource(condition.source),
-              values: condition.values.map(value => { count(); return value; }) };
-          });
-          declarations.push({ name: name.value, addonId, kind: 'frame', activationState: 'unknown', source: copySource(name.source),
-            ...(copied.length ? { conditions: copied } : {}) });
-        }
+        else if (!virtual || virtual.value === 'false') {
+          const value = name && name.value && !name.value.includes('$') ? name.value : name && !inTemplate[i] ? resolved[i] : null;
+          if (value && !value.includes('$')) { declarationIndex = declarations.length; declare(value, name!.source); }
+          if (!inTemplate[i]) instantiate(i);
+        } else if (name && name.value && !name.value.includes('$') && !inTemplate[i]) defineTemplate(i, name);
         frames.push({ elementIndex: i, name: name ? copyValue(name) : null, virtual: virtual ? copyValue(virtual) : null,
           inherits: inherits ? copyValue(inherits) : null, source: copySource(element.source), declarationIndex });
       }
@@ -412,7 +564,10 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         warning(element);
       }
     }
-    return { schemaVersion: 1, complete: diagnostics.every(d => d.code === 'XML0006'), frames, references, scripts, declarations, diagnostics };
+    const outputTemplates = [...templates.values()].map(template => !ownTemplates.has(template) ? template :
+      { name: template.name, source: template.source, children: template.children });
+    return { schemaVersion: 1, complete: diagnostics.every(d => d.code === 'XML0006'), frames, references, scripts, declarations, diagnostics,
+      templates: outputTemplates };
   } catch (error) { return failed(error instanceof Failure && error.code === 'XUI0003' ? 'XUI0003' : 'XUI0002'); }
 }
 

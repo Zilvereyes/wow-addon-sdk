@@ -58,7 +58,7 @@ import { analyzeXml as real } from ${JSON.stringify(api)};
 export function analyzeXml(content, filename, options) {
   if (filename.endsWith('private-throw.xml')) throw new Error('PRIVATE_BACKEND_DETAIL');
   if (filename.endsWith('private-resource.xml')) return { schemaVersion: 1, complete: false,
-    frames: [], references: [], scripts: [], declarations: [], diagnostics: [{ code: 'XUI0003', severity: 'error',
+    frames: [], references: [], scripts: [], declarations: [], templates: [], diagnostics: [{ code: 'XUI0003', severity: 'error',
       message: 'PRIVATE_RESOURCE_DETAIL', source: { file: filename, range: {
         start: { line: 0, column: 0 }, end: { line: 0, column: 0 } } } }] };
   const result = real(content, filename, options);

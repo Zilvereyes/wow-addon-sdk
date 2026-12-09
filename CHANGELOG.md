@@ -4,6 +4,13 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### `$parent` names and XML templates (issue #79; `@wow-addon/xml-analysis`)
+
+- `analyzeXml` now declares frame names that start with `$parent`, and the named children of inherited templates, by the rules seen on Classic Era 1.15.9 (build 71313). Names that depend on untested cases or unknown templates still get no declaration.
+- New optional option `templates` and result field `templates`, with the types `XmlTemplate` and `XmlTemplateChild`, pass templates from one file to the files loaded after it.
+- This is a change in behavior: the same XML can give more declarations. See the [migration note](docs/MIGRATION-XML-PARENT-NAMES.md).
+- `examples/luals-globals` passes templates between XML files. The repository's own XML check was updated for the new result.
+
 ### Evidence for `$parent` names and XML templates (issue #79; documentation only, SDK packages unchanged)
 
 - Record how Classic Era 1.15.9 (build 71313) names frames that start with `$parent`, and frames that come from XML templates. The SDK does not use these results yet. Other game versions were not tested.

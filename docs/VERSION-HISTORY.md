@@ -71,7 +71,6 @@ The remaining work is in GitHub issues. [#89](https://github.com/Zilvereyes/wow-
 
 | Open work | Issue |
 | --- | --- |
-| `$parent` names and inherited XML templates | [#79](https://github.com/Zilvereyes/wow-addon-sdk/issues/79) |
 | WoW API names for each game version | [#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85) |
 | `1.0.0`: **Consumer API Stability**, SemVer guarantees | [#87](https://github.com/Zilvereyes/wow-addon-sdk/issues/87) |
 

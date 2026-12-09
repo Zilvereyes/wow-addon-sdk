@@ -1,5 +1,6 @@
 import { analyzeXml, type XmlElementSelector, type XmlAnalysisPolicy, type XmlAnalysisOptions,
-  type XmlFrameCandidate, type XmlFileReference, type XmlInlineScript, type XmlAnalysisResult } from '@wow-addon/xml-analysis';
+  type XmlFrameCandidate, type XmlFileReference, type XmlInlineScript, type XmlAnalysisResult,
+  type XmlTemplate, type XmlTemplateChild } from '@wow-addon/xml-analysis';
 import type { SourceReference, Diagnostic } from '@wow-addon/diagnostics';
 import type { ConditionDescriptor, GlobalDeclaration } from '@wow-addon/global-registry';
 import type { XmlValue } from '@wow-addon/xml-parser';
@@ -26,6 +27,18 @@ const body: XmlValue = script.body;
 const globals: readonly GlobalDeclaration[] = result.declarations;
 const diagnostics: readonly Diagnostic[] = result.diagnostics;
 const inherited: readonly ConditionDescriptor[] | undefined = options.conditions;
+const inputTemplates: readonly XmlTemplate[] | undefined = options.templates;
+const outputTemplates: readonly XmlTemplate[] = result.templates;
+declare const templateChild: XmlTemplateChild;
+const childName: string | null = templateChild.name;
+const childParent: number | null = templateChild.parent;
+const relative: boolean = templateChild.parentRelative;
+// @ts-expect-error template lists are readonly
+result.templates.push(outputTemplates[0]!);
+// @ts-expect-error template children are readonly
+outputTemplates[0]!.children[0] = templateChild;
+// @ts-expect-error template child fields are readonly
+templateChild.name = 'Other';
 // @ts-expect-error selector fields are readonly
 selector.localName = 'Other';
 // @ts-expect-error policy lists are readonly
@@ -57,4 +70,4 @@ result.ast;
 // @ts-expect-error provider facts are not executable
 result.execute();
 void [schema, namespace, frameName, virtual, inherits, declaration, source, target, referenceKind,
-  scriptKind, body, globals, diagnostics, inherited, badOptional, namespaceOff, badKind];
+  scriptKind, body, globals, diagnostics, inherited, badOptional, namespaceOff, badKind, inputTemplates, childName, childParent, relative];

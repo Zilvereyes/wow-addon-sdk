@@ -25,6 +25,7 @@ export interface XmlAnalysisOptions {
     readonly conditions?: readonly ConditionDescriptor[];
     // (undocumented)
     readonly policy: XmlAnalysisPolicy;
+    readonly templates?: readonly XmlTemplate[];
 }
 
 // @beta
@@ -59,6 +60,7 @@ export interface XmlAnalysisResult {
     readonly schemaVersion: 1;
     // (undocumented)
     readonly scripts: readonly XmlInlineScript[];
+    readonly templates: readonly XmlTemplate[];
 }
 
 // @beta
@@ -137,6 +139,28 @@ export interface XmlSourceMappingResult {
     readonly mappings: readonly XmlSourceMapping[];
     // (undocumented)
     readonly schemaVersion: 1;
+}
+
+// @beta
+export interface XmlTemplate {
+    // (undocumented)
+    readonly children: readonly XmlTemplateChild[];
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly source: SourceReference;
+}
+
+// @beta
+export interface XmlTemplateChild {
+    // (undocumented)
+    readonly name: string | null;
+    // (undocumented)
+    readonly parent: number | null;
+    // (undocumented)
+    readonly parentRelative: boolean;
+    // (undocumented)
+    readonly source: SourceReference;
 }
 
 // (No @packageDocumentation comment for this package)

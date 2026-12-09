@@ -1,8 +1,8 @@
 # Public surface review: frozen core and approved extensions
 
-Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for 78 across the same eight workspaces. The ninth workspace, `file-references`, adds five, for 83. The tenth, `luals-globals`, adds five more, for **88 overall: 18 runtime values/functions and 70 type-only contracts**. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
+Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for 78 across the same eight workspaces. The ninth workspace, `file-references`, adds five, for 83. The tenth, `luals-globals`, adds five more, for 88. Two XML template types bring the total to **90 overall: 18 runtime values/functions and 72 type-only contracts**. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
 
-The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax, twelve XML analysis, five file reference and five Lua Language Server exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
+The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax, fourteen XML analysis, five file reference and five Lua Language Server exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
 
 ## Diagnostics: five shared contracts
 
@@ -127,6 +127,15 @@ The user approved provider A–D on 2026-11-17. These belong only to `@wow-addon
 | `analyzeXml` | Parse namespace-aware XML and extract bounded policy facts without execution or file traversal |
 
 All seven new interfaces have readonly fields. Imported existing source/declaration types keep their original ABI. Runtime outputs are independently owned. No caller/backend extras or custom array iterators become public projection. complete describes extraction under policy, not loader participation or parsed inline Lua. See [migration and limits](MIGRATION-v0.5-to-v0.6.md).
+
+## XML templates: two additional exports (issue #79)
+
+The user approved the plan for issue 79 on 2026-12-09, and the naming rules after the [client test](PARENT-NAMES-CLIENT-PROBE.md). `analyzeXml` now declares `$parent` names and the named children of inherited templates. `XmlAnalysisOptions` gains the optional `templates` field and `XmlAnalysisResult` gains `templates`. See the [migration note](MIGRATION-XML-PARENT-NAMES.md).
+
+| Export | Consumer need / disposition |
+| --- | --- |
+| `XmlTemplate` | Pass a template's named children from one file to the files loaded after it |
+| `XmlTemplateChild` | One named child of a template, relative to the inheriting frame or with a fixed name |
 
 ## XML original-source mapping: four additional approved exports
 

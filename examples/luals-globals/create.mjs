@@ -26,6 +26,8 @@ const policy = {
 };
 
 const declarations = [];
+// Templates from earlier XML files, in load order, so that their named children are found.
+let templates = [];
 for (const folder of folders) {
   const addon = path.basename(path.resolve(folder));
   // Messages show paths that start at the AddOn folder, for example MyAddon/Core.lua.
@@ -36,7 +38,11 @@ for (const folder of folders) {
     if (entry.conditions.length > 0 || entry.path.includes('[')) continue;
     const label = `${addon}/${entry.path.replace(/\\/g, '/')}`;
     if (/\.lua$/i.test(entry.path)) declarations.push(...analyzeLua(read(entry.path), label, { addonId: addon }).declarations);
-    else if (/\.xml$/i.test(entry.path)) declarations.push(...analyzeXml(read(entry.path), label, { addonId: addon, policy }).declarations);
+    else if (/\.xml$/i.test(entry.path)) {
+      const result = analyzeXml(read(entry.path), label, { addonId: addon, policy, templates });
+      declarations.push(...result.declarations);
+      templates = result.templates;
+    }
   }
 }
 

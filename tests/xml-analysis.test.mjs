@@ -107,7 +107,8 @@ test('frame occurrences retain duplicate and string-key names, entity spelling a
   assert.deepEqual(result.diagnostics, []);
 });
 
-test('virtual, inherits and unresolved names retain candidates without expanding templates or parent names', () => {
+// $parent names follow docs/PARENT-NAMES-CLIENT-PROBE.md; tests/xml-parent-names.test.mjs covers them in detail.
+test('virtual, inherits and $parent names retain candidates, and a template without children adds nothing', () => {
   const input = '<Ui><Frame name="Literal"/><Frame name="Explicit" virtual="false"/>' +
     '<Frame name="Template" virtual="true"/><Frame name="Invalid" virtual="TRUE"/>' +
     '<Frame name=""/><Frame/><Frame name="$parentA"><Frame name="$parentB"/></Frame>' +
@@ -116,8 +117,8 @@ test('virtual, inherits and unresolved names retain candidates without expanding
   assert.equal(result.complete, false);
   invariant(input, result);
   assert.equal(result.frames.length, 9);
-  assert.deepEqual(result.frames.map(frame => frame.declarationIndex), [0, 1, null, null, null, null, null, null, 2]);
-  assert.deepEqual(result.declarations.map(value => value.name), ['Literal', 'Explicit', ' Inherited ']);
+  assert.deepEqual(result.frames.map(frame => frame.declarationIndex), [0, 1, null, null, null, null, 2, 3, 4]);
+  assert.deepEqual(result.declarations.map(value => value.name), ['Literal', 'Explicit', 'TopA', 'TopAB', ' Inherited ']);
   assert.equal(result.frames[2].virtual.value, 'true');
   assert.equal(result.frames[8].inherits.value, 'Template,Future');
   assert.deepEqual(result.diagnostics.map(value => [value.code, value.severity]), [['XUI0004', 'warning']]);
