@@ -7,7 +7,7 @@ Changes are recorded by release. This project is in pre-1.0 development.
 ### Global names for Lua Language Server (issue #84 A–D; new package `@wow-addon/luals-globals`)
 
 - Add `createLuaLsGlobals(declarations, options?)`. It turns the global names that the TOC, Lua and XML analysis find into a `---@meta` file for Lua Language Server. It writes no files and changes no editor settings.
-- Names that apply only to some game versions, and names that are not valid in Lua 5.1, are left out and listed with a reason.
+- Names that apply only to some game versions, names that are not valid in Lua 5.1, and `goto`, are left out and listed with a reason. `goto` is left out because later Lua versions reserve it.
 - `examples/luals-globals` shows two AddOns and a script that creates the file.
 
 ### Missing files and wrong upper/lower case in paths (issue #83 A–D; new package `@wow-addon/file-references`)

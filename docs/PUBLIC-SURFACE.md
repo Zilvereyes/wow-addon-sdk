@@ -167,7 +167,7 @@ The function lists folders and opens each file to see whether it can be read. It
 | `LuaLsGlobalsResult` | Read the file text, the included names and the left-out declarations |
 | `createLuaLsGlobals` | Turn `GlobalDeclaration[]` into a `---@meta` file |
 
-By default, `unconditional` and `unknown` names are included. Every name is typed `any`; frame types need WoW API definitions ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). The text is the same for the same input, so a caller can compare it with the saved file before writing. The function writes no files and does not change editor settings.
+By default, `unconditional` and `unknown` names are included. Names that are not valid in Lua 5.1 are left out, and so is `goto`: it is valid in Lua 5.1, but Lua Language Server reports `goto = nil` as a syntax error unless it is set to Lua 5.1. Every name is typed `any`; frame types need WoW API definitions ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). The text is the same for the same input, so a caller can compare it with the saved file before writing. The function writes no files and does not change editor settings.
 
 ## Compatibility disposition
 

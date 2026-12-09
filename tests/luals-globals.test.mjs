@@ -71,7 +71,8 @@ test('conditional names are left out unless the caller includes them', () => {
   assert.deepEqual(createLuaLsGlobals(input, {include: []}).globals, []);
 });
 
-test('names that are not valid in Lua 5.1 are left out', () => {
+// `goto` is valid in Lua 5.1, but `goto = nil` is a syntax error when Lua Language Server uses a later version.
+test('names that are not valid in Lua 5.1, and goto, are left out', () => {
   const names = ['$parentTitle', 'My Frame', '1st', 'end', 'nil', 'goto', 'Ærø', 'a.b', '', 'Name\n'];
   const result = createLuaLsGlobals([...names.map((name, line) => declaration(name, 'frame', 'unknown', at('Frame.xml', line))),
     declaration('Fine_1', 'frame', 'unknown', at('Frame.xml', 20))]);
@@ -118,6 +119,17 @@ test('the example script prints the file for the example AddOns', () => {
   const run = spawnSync(process.execPath, ['examples/luals-globals/create.mjs', 'examples/luals-globals/MyAddon', 'examples/luals-globals/OtherAddon'], {encoding: 'utf8'});
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout, fs.readFileSync(path.join(example, 'expected.lua'), 'utf8'));
+  // --out creates missing folders, as the README command needs.
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'wow-sdk-luals-out-'));
+  try {
+    const out = path.join(top, 'MyAddon', 'Generated', 'AddOnGlobals.lua');
+    const saved = spawnSync(process.execPath, ['examples/luals-globals/create.mjs', 'examples/luals-globals/MyAddon', 'examples/luals-globals/OtherAddon', '--out', out], {encoding: 'utf8'});
+    assert.equal(saved.status, 0, saved.stderr);
+    assert.equal(saved.stdout, '');
+    assert.equal(fs.readFileSync(out, 'utf8'), run.stdout);
+  } finally {
+    fs.rmSync(top, {recursive: true, force: true});
+  }
 });
 
 // Runs only when WOW_SDK_LUALS names the lua-language-server program. CI does not download it.

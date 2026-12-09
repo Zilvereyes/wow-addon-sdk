@@ -10,7 +10,10 @@ export interface LuaLsGlobalsOptions {
     readonly include?: readonly ActivationState[];
 }
 /**
- * `excluded`: the activation state is not included. `invalid-name`: the name is not a valid Lua 5.1 name.
+ * `excluded`: the activation state is not included.
+ * `invalid-name`: the name is not a valid Lua 5.1 name, or it is `goto`.
+ * `goto` is valid in Lua 5.1, but Lua 5.2 and later reserve it, and the file must also be readable when
+ * Lua Language Server is set to one of those versions.
  *
  * @beta
  */

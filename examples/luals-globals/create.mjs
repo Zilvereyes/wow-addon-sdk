@@ -42,5 +42,8 @@ for (const folder of folders) {
 
 const { text, skipped } = createLuaLsGlobals(declarations);
 for (const { name, reason, source } of skipped) console.error(`Skipped ${name} (${reason}): ${source.file}:${source.range.start.line + 1}`);
-if (out) fs.writeFileSync(out, text);
+if (out) {
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, text);
+}
 else process.stdout.write(text);
