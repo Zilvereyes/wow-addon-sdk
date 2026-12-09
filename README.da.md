@@ -267,7 +267,7 @@ Til din egen AddOn angiver du først din AddOn og derefter de AddOns, den afhæn
 node examples/luals-globals/create.mjs "C:\Path\To\MyAddon" "C:\Path\To\OtherAddon" --out "C:\Path\To\MyAddon\Generated\AddOnGlobals.lua"
 ```
 
-Scriptet læser kun de filer, der står i hver `.toc`-fil. Navne, der kun gælder for nogle spilversioner, bliver udeladt. Frame-navne, der begynder med `$parent`, regnes ud efter de regler, spillet bruger, men kun med skabeloner fra filer, der kommer tidligere i den rækkefølge, du angiver. Funktionen er også nyere end version 0.8.0.
+Scriptet læser kun de filer, der står i hver `.toc`-fil. Navne, der kun gælder for nogle spilversioner, bliver udeladt. Frame-navne, der begynder med `$parent`, regnes ud efter de regler, spillet bruger. Skabeloner sendes videre i indlæsningsrækkefølge, med hver AddOns afhængigheder først. Funktionen er også nyere end version 0.8.0.
 
 ### Installér det i dit eget projekt
 

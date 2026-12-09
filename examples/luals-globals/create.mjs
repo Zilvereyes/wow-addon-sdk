@@ -25,14 +25,30 @@ const policy = {
   includeElements: [ui('Include')], scriptElements: [ui('Script')], handlerContainers: [], handlerElements: [],
 };
 
-const declarations = [];
-// Templates from earlier XML files, in load order, so that their named children are found.
-let templates = [];
-for (const folder of folders) {
+// Read every TOC first, so that the AddOns can be handled in load order: dependencies first.
+const addons = folders.map(folder => {
   const addon = path.basename(path.resolve(folder));
   // Messages show paths that start at the AddOn folder, for example MyAddon/Core.lua.
   const read = file => fs.readFileSync(path.join(folder, ...file.split(/[\\/]/)), 'utf8');
-  const toc = parseToc(read(`${addon}.toc`), `${addon}/${addon}.toc`);
+  return { addon, read, toc: parseToc(read(`${addon}.toc`), `${addon}/${addon}.toc`) };
+});
+const ordered = [], placed = new Set();
+function place(item, visiting = new Set()) {
+  if (placed.has(item.addon) || visiting.has(item.addon)) return;
+  visiting.add(item.addon);
+  const toc = item.toc.metadata;
+  for (const name of [...toc.dependencies, ...toc.optionalDependencies]) {
+    const dependency = addons.find(other => other.addon.toLowerCase() === name.toLowerCase());
+    if (dependency) place(dependency, visiting);
+  }
+  placed.add(item.addon); ordered.push(item);
+}
+addons.forEach(item => place(item));
+
+const declarations = [];
+// Templates from earlier XML files, in load order, so that their named children are found.
+let templates = [];
+for (const { addon, read, toc } of ordered) {
   declarations.push(...toGlobalDeclarations([toc.metadata]));
   for (const entry of toc.metadata.fileEntries) {
     if (entry.conditions.length > 0 || entry.path.includes('[')) continue;
@@ -41,7 +57,8 @@ for (const folder of folders) {
     else if (/\.xml$/i.test(entry.path)) {
       const result = analyzeXml(read(entry.path), label, { addonId: addon, policy, templates });
       declarations.push(...result.declarations);
-      templates = result.templates;
+      // A file that could not be analyzed returns no templates; keep the ones found so far.
+      if (!result.diagnostics.some(item => item.severity === 'error')) templates = result.templates;
     }
   }
 }

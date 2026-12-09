@@ -131,3 +131,51 @@ test('template expansion stays within the output limit', () => {
   content += '<Frame name="I" inherits="T19"/></Ui>';
   assert.deepEqual(analyze(content).diagnostics.map(d => d.code), ['XUI0003']);
 });
+
+test('a frame with another virtual value makes the names below it unknown', () => {
+  const content = '<Ui><Frame name="A" virtual="TRUE"><Frames><Frame name="$parentB"/></Frames></Frame>' +
+    '<Frame name="T" virtual="true"><Frames><Frame name="$parentBad" virtual="yes" inherits="U"><Frames><Frame name="$parentC"/>' +
+    '<Frame name="Fixed"/></Frames></Frame></Frames></Frame>' +
+    '<Frame name="U" virtual="true"><Frames><Frame name="$parentU"/></Frames></Frame><Frame name="I" inherits="T"/></Ui>';
+  const result = analyze(content);
+  assert.deepEqual(result.diagnostics.map(d => d.code), ['XUI0004', 'XUI0004']);
+  // Fixed is declared once in the template, as before, and once for I.
+  assert.deepEqual(names(result), ['Fixed', 'I', 'Fixed']);
+  assert.deepEqual(result.templates[0].children.map(c => [c.name, c.parent]), [[null, null], ['C', 0], ['Fixed', 0]]);
+});
+
+test('templates passed on from the input count toward the output limit', () => {
+  const source = { file: 'T.xml', range: { start: { line: 0, column: 0 }, end: { line: 0, column: 1 } } };
+  const children = Array.from({ length: 49000 }, () => ({ name: 'A', parentRelative: true, parent: null, source }));
+  const templates = [{ name: 'Big', children, source }];
+  assert.equal(analyze('<Ui><Frame name="A"/></Ui>', { templates }).complete, true);
+  const frames = '<Frame name="F"/>'.repeat(1500);
+  assert.deepEqual(analyze(`<Ui>${frames}</Ui>`, { templates }).diagnostics.map(d => d.code), ['XUI0003']);
+});
+
+test('the repository XML check derives the same names and templates, also for long template chains', async () => {
+  const { parseXml } = await import('@wow-addon/xml-parser');
+  const { verifyXmlProvider } = await import('../scripts/xml-provider-validation.mjs');
+  const check = (content, change = result => result) => {
+    const options = { addonId: 'Probe', policy: policy(plain) };
+    const result = change(structuredClone(analyzeXml(content, 'Fixture.xml', options)));
+    return verifyXmlProvider(result, parseXml(content, 'Fixture.xml'), content, 'Fixture.xml', options.policy, { addonId: 'Probe', conditions: [] });
+  };
+  const content = '<Ui><Frame name="T" virtual="true"><Frames><Frame name="$parentA"><Frames><Frame name="$parentB"/></Frames></Frame>' +
+    '<Frame name="Fixed"/></Frames></Frame><Frame name="I" inherits="T"/></Ui>';
+  assert.equal(check(content).outcome, 'validated');
+  // Wrong template data is caught even when the declarations are right.
+  for (const change of [
+    result => { result.templates[0].children.pop(); return result; },
+    result => { result.templates[0].children[1].parent = null; return result; },
+    result => { result.templates[0].children[0].name = 'X'; return result; },
+    result => { result.templates[0].children[2].parentRelative = true; return result; },
+  ]) assert.throws(() => check(content, change));
+  // Empty templates that each inherit the previous one twice give a small result; the check must stay fast.
+  let chain = '<Ui><Frame name="T0" virtual="true"/>';
+  for (let i = 1; i < 40; i++) chain += `<Frame name="T${i}" virtual="true" inherits="T${i - 1}, T${i - 1}"/>`;
+  chain += '<Frame name="I" inherits="T39"/></Ui>';
+  const started = Date.now();
+  assert.equal(check(chain).outcome, 'validated');
+  assert.ok(Date.now() - started < 5000);
+});

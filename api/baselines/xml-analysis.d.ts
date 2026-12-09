@@ -95,7 +95,9 @@ export interface XmlAnalysisResult {
  * templates, give declarations by the rules observed on Classic Era 1.15.9
  * (see docs/PARENT-NAMES-CLIENT-PROBE.md). Only templates defined earlier in
  * the file or given in `templates` are used. Names that depend on untested
- * rules or unknown templates get no declaration.
+ * rules or unknown templates get no declaration. Templates passed on from
+ * the input count toward the output limit. A failed result returns no
+ * templates, so callers keep their previous list.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */

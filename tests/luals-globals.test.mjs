@@ -132,6 +132,27 @@ test('the example script prints the file for the example AddOns', () => {
   }
 });
 
+test('the example script handles dependencies first and keeps templates after a file it cannot read', () => {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'wow-sdk-luals-order-'));
+  const ui = body => `<Ui xmlns="http://www.blizzard.com/wow/ui/">${body}</Ui>`;
+  const write = (file, text) => { fs.mkdirSync(path.dirname(path.join(top, file)), {recursive: true}); fs.writeFileSync(path.join(top, file), text); };
+  try {
+    write('Lib/Lib.toc', '## Interface: 11509\nTemplates.xml\n');
+    write('Lib/Templates.xml', ui('<Frame name="LibRowTemplate" virtual="true"><Frames><Frame name="$parentIcon"/></Frames></Frame>'));
+    write('Main/Main.toc', '## Interface: 11509\n## Dependencies: Lib\nBroken.xml\nRows.xml\n');
+    write('Main/Broken.xml', '<Ui><Frame></Ui>');
+    write('Main/Rows.xml', ui('<Frame name="MainRow" inherits="LibRowTemplate"/>'));
+    // Main is given first, but Lib is a dependency, so its templates are read first.
+    const run = spawnSync(process.execPath, ['examples/luals-globals/create.mjs', path.join(top, 'Main'), path.join(top, 'Lib')], {encoding: 'utf8'});
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /^MainRow = nil$/m);
+    assert.match(run.stdout, /^MainRowIcon = nil$/m);
+    assert.match(run.stdout, /-- frame, Lib\/Templates\.xml:1\n---@type any\nMainRowIcon = nil/);
+  } finally {
+    fs.rmSync(top, {recursive: true, force: true});
+  }
+});
+
 // Runs only when WOW_SDK_LUALS names the lua-language-server program. CI does not download it.
 test('Lua Language Server recognizes the generated names', {skip: !process.env.WOW_SDK_LUALS && 'WOW_SDK_LUALS is not set'}, () => {
   const top = fs.mkdtempSync(path.join(os.tmpdir(), 'wow-sdk-luals-'));

@@ -148,7 +148,9 @@ function copySource(source: SourceReference): SourceReference {
  * templates, give declarations by the rules observed on Classic Era 1.15.9
  * (see docs/PARENT-NAMES-CLIENT-PROBE.md). Only templates defined earlier in
  * the file or given in `templates` are used. Names that depend on untested
- * rules or unknown templates get no declaration.
+ * rules or unknown templates get no declaration. Templates passed on from
+ * the input count toward the output limit. A failed result returns no
+ * templates, so callers keep their previous list.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */
@@ -402,6 +404,8 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
     // $parent names and templates. See docs/PARENT-NAMES-CLIENT-PROBE.md for the observed rules.
     const elements = syntax.elements, isFrame = elements.map((element, i) => i > 0 && matches(element, 'frameElements'));
     const isVirtual = (i: number): boolean => !!isFrame[i] && attribute(elements[i]!, 'virtual')?.value === 'true';
+    // A frame with another virtual value gets XUI0004; names that depend on it stay unknown.
+    const ambiguous = (i: number): boolean => { const value = attribute(elements[i]!, 'virtual')?.value; return value !== undefined && value !== 'true' && value !== 'false'; };
     // Nearest frame ancestor; whether a named non-frame element lies between; whether inside a template.
     const frameParent: (number | null)[] = [], opaque: boolean[] = [], inTemplate: boolean[] = [];
     const kids: number[][] = elements.map(() => []);
@@ -418,6 +422,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
     function prefixAt(f: number): string | null {
       for (;;) {
         const name = attribute(elements[f]!, 'name');
+        if (ambiguous(f)) return null;
         if (name) return name.value ? resolved[f] ?? null : null;
         if (attribute(elements[f]!, 'parent') || opaque[f]) return null;
         const p = frameParent[f];
@@ -463,7 +468,10 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         const element = elements[d]!, childName = attribute(element, 'name');
         if (isFrame[d]) {
           if (isVirtual(d)) continue;
-          if (childName && childName.value) {
+          if (ambiguous(d)) {
+            count(); entries.push({ name: null, parentRelative: true, parent: anchor, source: copySource(element.source) });
+            below = entries.length - 1;
+          } else if (childName && childName.value) {
             const relative = leading.test(childName.value);
             const unknown = relative && !!attribute(element, 'parent');
             count(); entries.push({ name: unknown ? null : relative ? childName.value.slice(7) : childName.value,
@@ -473,7 +481,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
             count(); entries.push({ name: null, parentRelative: true, parent: anchor, source: copySource(element.source) });
             below = entries.length - 1;
           }
-          inherit(d, entries, below);
+          if (!ambiguous(d)) inherit(d, entries, below);
         } else if (childName) {
           count(); entries.push({ name: null, parentRelative: true, parent: anchor, source: copySource(element.source) });
           below = entries.length - 1;
@@ -531,7 +539,7 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         count(); frameIndices.add(i);
         const name = attribute(element, 'name'), virtual = attribute(element, 'virtual'), inherits = attribute(element, 'inherits');
         let declarationIndex: number | null = null;
-        resolved[i] = name && name.value && !inTemplate[i] ? nameOf(i, name.value) : null;
+        resolved[i] = name && name.value && !inTemplate[i] && !ambiguous(i) ? nameOf(i, name.value) : null;
         if (virtual && virtual.value !== 'true' && virtual.value !== 'false') warning(element);
         else if (!virtual || virtual.value === 'false') {
           const value = name && name.value && !name.value.includes('$') ? name.value : name && !inTemplate[i] ? resolved[i] : null;
@@ -564,8 +572,9 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
         warning(element);
       }
     }
-    const outputTemplates = [...templates.values()].map(template => !ownTemplates.has(template) ? template :
-      { name: template.name, source: template.source, children: template.children });
+    // Templates passed on from the input count toward the output limit too.
+    for (const template of templates.values()) if (!ownTemplates.has(template)) { count(); template.children.forEach(() => count()); }
+    const outputTemplates = [...templates.values()];
     return { schemaVersion: 1, complete: diagnostics.every(d => d.code === 'XML0006'), frames, references, scripts, declarations, diagnostics,
       templates: outputTemplates };
   } catch (error) { return failed(error instanceof Failure && error.code === 'XUI0003' ? 'XUI0003' : 'XUI0002'); }

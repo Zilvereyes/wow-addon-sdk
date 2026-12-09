@@ -111,18 +111,27 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
   const declare = (value, source) => expectedDeclarations.push({ name: value, addonId: association.addonId, kind: 'frame',
     activationState: 'unknown', source, ...(association.conditions.length ? { conditions: association.conditions } : {}) });
   const valid = value => typeof value === 'string' && value.length > 0 && !value.includes('$');
-  // An independent tree walk for $parent names and templates (docs/PARENT-NAMES-CLIENT-PROBE.md).
+  // An independent recursive derivation of $parent names and templates (docs/PARENT-NAMES-CLIENT-PROBE.md).
   // A scope is what $parent becomes below an element; `top` means no frame ancestor yet.
   const childList = elements.map(() => []);
   for (const [index, element] of elements.entries()) if (element.parentIndex !== null) childList[element.parentIndex].push(index);
   const isFrame = index => index > 0 && matches(elements[index], 'frameElements');
   const parentPrefix = /^\$parent/iu;
-  const scopeOf = new Map(), templateOf = new Map(), templateEnvironment = new Map();
-  let templates = new Map();
-  scopeOf.set(0, { top: true, value: null });
+  const virtualOf = index => attribute(elements[index], 'virtual')?.value ?? null;
+  const ambiguous = index => isFrame(index) && virtualOf(index) !== null && !['true', 'false'].includes(virtualOf(index));
+  const inheritedNames = index => (attribute(elements[index], 'inherits')?.value ?? '').split(',').map(value => value.trim()).filter(Boolean);
+  const scopeOf = new Map([[0, { top: true, value: null }]]), templateOf = new Map();
+  // Every definition of a template name, with its definition order, so that a template only sees earlier ones.
+  const versions = new Map(), orderOf = new Map(), entriesOf = new Map();
+  let order = 0, entryCount = 0;
+  function lookup(name, before) {
+    const list = versions.get(name) ?? [];
+    for (let i = list.length - 1; i >= 0; i--) if (orderOf.get(list[i]) < before) return list[i];
+    return undefined;
+  }
   function ownName(index, scope) {
     const element = elements[index], name = attribute(element, 'name'), parentValue = attribute(element, 'parent');
-    if (name === null || name.value === '') return null;
+    if (name === null || name.value === '' || ambiguous(index)) return null;
     if (!parentPrefix.test(name.value)) return name.value;
     const rest = name.value.slice('$parent'.length);
     if (scope.top) return parentValue === null ? `Top${rest}` : valid(parentValue.value) ? parentValue.value + rest : null;
@@ -131,29 +140,56 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
   function scopeBelow(index, scope, value) {
     const element = elements[index];
     if (!isFrame(index)) return attribute(element, 'name') !== null && index > 0 ? { top: false, value: null } : scope;
-    if (attribute(element, 'name') !== null) return { top: false, value };
+    if (attribute(element, 'name') !== null || ambiguous(index)) return { top: false, value };
     return { top: false, value: attribute(element, 'parent') !== null ? null : scope.top ? 'Top' : scope.value };
   }
-  function instantiate(index, scope, available) {
-    const inherits = attribute(elements[index], 'inherits');
-    for (const name of (inherits?.value ?? '').split(',').map(value => value.trim()).filter(Boolean)) {
-      const template = available.get(name);
-      if (template === undefined) continue;
-      const own = templateEnvironment.get(template);
-      instantiate(template, scope, own);
-      for (const child of childList[template]) instantiateChild(child, scope, own);
+  // The named children that a template gives, with parents as indices in the same list. Memoized,
+  // so that templates that inherit each other many times cost one derivation each.
+  function entries(template) {
+    if (entriesOf.has(template)) return entriesOf.get(template);
+    const list = [], before = orderOf.get(template);
+    const add = entry => { list.push(entry); assert.ok(++entryCount <= 50000); return list.length - 1; };
+    const unknown = (index, anchor) => add({ name: null, parentRelative: true, parent: anchor, source: elements[index].source });
+    function inheritInto(index, anchor) {
+      for (const name of inheritedNames(index)) {
+        const found = lookup(name, before);
+        if (found === undefined) continue;
+        const base = list.length;
+        for (const entry of entries(found)) add({ ...entry, parent: entry.parent === null ? anchor : entry.parent + base });
+      }
     }
+    function visit(index, anchor) {
+      const element = elements[index], name = attribute(element, 'name');
+      let below = anchor;
+      if (isFrame(index)) {
+        if (virtualOf(index) === 'true') return;
+        if (ambiguous(index)) below = unknown(index, anchor);
+        else if (name !== null && name.value !== '') {
+          const relative = parentPrefix.test(name.value);
+          below = add({ name: !relative ? name.value : attribute(element, 'parent') === null ? name.value.slice('$parent'.length) : null,
+            parentRelative: relative, parent: anchor, source: name.source });
+        } else if (name !== null || attribute(element, 'parent') !== null) below = unknown(index, anchor);
+        if (!ambiguous(index)) inheritInto(index, below);
+      } else if (name !== null) below = unknown(index, anchor);
+      for (const child of childList[index]) visit(child, below);
+    }
+    inheritInto(template, null);
+    for (const child of childList[template]) visit(child, null);
+    entriesOf.set(template, list);
+    return list;
   }
-  function instantiateChild(index, scope, available) {
-    let below;
-    if (isFrame(index)) {
-      if (attribute(elements[index], 'virtual')?.value === 'true') return;
-      const value = ownName(index, scope);
-      if (valid(value)) declare(value, attribute(elements[index], 'name').source);
-      below = scopeBelow(index, scope, value);
-      instantiate(index, below, available);
-    } else below = scopeBelow(index, scope, null);
-    for (const child of childList[index]) instantiateChild(child, below, available);
+  function instantiate(index, anchor) {
+    for (const name of inheritedNames(index)) {
+      const found = lookup(name, Infinity);
+      if (found === undefined) continue;
+      const names = [];
+      for (const entry of entries(found)) {
+        const base = entry.parent === null ? anchor : names[entry.parent];
+        const value = entry.name === null ? null : !entry.parentRelative ? entry.name : base === null ? null : base + entry.name;
+        names.push(value);
+        if (valid(value)) declare(value, entry.source);
+      }
+    }
   }
   if (!matches(elements[0], 'roots')) warning(elements[0]);
   else for (const [index, element] of elements.entries()) {
@@ -171,10 +207,10 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
         declarationIndex: declares ? expectedDeclarations.length : null });
       if (declares) declare(literal ? name.value : resolved, name.source);
       if (virtual !== null && !['true', 'false'].includes(virtual.value)) warning(element);
-      if (!inTemplate && (virtual === null || virtual.value === 'false')) instantiate(index, below, templates);
+      if (!inTemplate && (virtual === null || virtual.value === 'false')) instantiate(index, below.value);
       if (!inTemplate && virtual?.value === 'true' && literal) {
-        templateEnvironment.set(index, templates);
-        templates = new Map(templates); templates.delete(name.value); templates.set(name.value, index);
+        orderOf.set(index, ++order);
+        versions.set(name.value, [...(versions.get(name.value) ?? []), index]);
       }
       templateOf.set(index, inTemplate || virtual?.value === 'true');
     } else templateOf.set(index, inTemplate);
@@ -215,12 +251,10 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
   assert.equal(result.references.length, expectedReferences.length);
   assert.equal(result.scripts.length, expectedScripts.length);
   assert.deepEqual(result.declarations, expectedDeclarations);
-  // Without input templates, the output lists this file's templates in definition order.
-  assert.deepEqual(result.templates.map(template => template.name), [...templates.keys()]);
-  for (const template of result.templates) {
-    assert.ok(ownKeys(template, ['name', 'children', 'source']));
-    for (const child of template.children) assert.ok(ownKeys(child, ['name', 'parentRelative', 'parent', 'source']));
-  }
+  // Without input templates, the output is this file's templates, each name at its last definition.
+  const latest = [...versions.values()].map(list => list.at(-1)).sort((x, y) => orderOf.get(x) - orderOf.get(y));
+  assert.deepEqual(result.templates, latest.map(index => ({ name: attribute(elements[index], 'name').value,
+    children: entries(index), source: elements[index].source })));
   for (const [index, frame] of result.frames.entries()) {
     assert.deepEqual(frame, expectedFrames[index]);
     for (const key of ['name', 'virtual', 'inherits']) if (frame[key] !== null) mapped(frame[key], expectedFrames[index][key]);

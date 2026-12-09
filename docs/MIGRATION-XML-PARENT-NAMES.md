@@ -19,7 +19,7 @@ The rules come from a test on Classic Era 1.15.9 (build 71313), described in [cl
 - A template's named children are declared again for every frame that inherits it. A name without `$parent` is declared again with the same name.
 - A declaration points to the name as written, so a template child's declaration points into the template, which can be in another file.
 
-A name gets no declaration when it depends on something that was not tested: a `parent` attribute below the top level, a named element between two frames that is not in `frameElements`, or an unknown template. The frame is still listed in `frames`, as before.
+A name gets no declaration when it depends on something that was not tested: a `parent` attribute below the top level, an empty `name=""`, a `virtual` value other than `true` or `false`, a named element between two frames that is not in `frameElements`, or an unknown template. The frame is still listed in `frames`, as before.
 
 ## What to check in your code
 
@@ -30,10 +30,11 @@ A name gets no declaration when it depends on something that was not tested: a `
   let templates: readonly XmlTemplate[] = [];
   for (const file of filesInLoadOrder) {
     const result = analyzeXml(file.text, file.path, { addonId, policy, templates });
-    templates = result.templates;
+    // A failed result returns no templates. Keep the earlier ones.
+    if (!result.diagnostics.some(item => item.severity === 'error')) templates = result.templates;
   }
   ~~~
 
-  An AddOn that uses templates from a dependency needs the dependency's templates first. Blizzard's own templates are not known to the SDK, so their children are not declared.
+  An AddOn that uses templates from a dependency needs the dependency's templates first. Templates that are passed on count toward the result's limit of 50,000 records. Blizzard's own templates are not known to the SDK, so their children are not declared.
 - **List every frame type you use in `frameElements`,** including regions such as `FontString` and `Texture`, and `AnimationGroup` and the animation types if you want their names. Other elements are treated as containers between frames.
 - **Code that checks the exact keys of the result** must accept the new `templates` field.
