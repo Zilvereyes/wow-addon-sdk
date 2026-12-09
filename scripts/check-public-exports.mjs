@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 
 const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
-const expected = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis','file-references','luals-globals'];
+const expected = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis','file-references','luals-globals','game-api-names'];
 const errors = [];
 const runtimeEntry = './dist/index.js';
 const typeEntry = './dist/index.d.ts';

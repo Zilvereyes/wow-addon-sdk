@@ -16,6 +16,8 @@ addon-metadata      global-registry      # siblings: no mutual dependencies
 
 `luals-globals` is a separate leaf that imports only types from `global-registry`. It produces text for Lua Language Server and has no file system access. No package imports it.
 
+`game-api-names` is a separate leaf that imports only types from `global-registry`. It reads text and values that the caller supplies, has no file system access and contains no game data. No package imports it.
+
 `toc-parser` uses `diagnostics` and `addon-metadata`. The registry uses only `diagnostics`. `toc-metadata-adapter` translates metadata into `GlobalDeclaration[]` and can call `buildGlobalRegistry` for convenience.
 
 These checks protect the architecture:
@@ -24,7 +26,7 @@ These checks protect the architecture:
 2. `.dependency-cruiser.cjs` is a second check of the dependency graph and needs dependency-cruiser.
 3. `scripts/check-api-snapshots.mjs` compares the compiled API contract with the committed `.d.ts` baselines and fails closed.
 4. `packages/*/api-extractor.json` and `packages/*/etc/*.api.md` configure the strict API Extractor check, which is required in CI and has versioned reports. Reports that are regenerated locally need an explicit review.
-5. `scripts/check-public-exports.mjs` checks the package exports, the identical SDK MIT licenses in all ten publishable workspaces, and the separately approved backend and license hashes.
+5. `scripts/check-public-exports.mjs` checks the package exports, the identical SDK MIT licenses in all eleven publishable workspaces, and the separately approved backend and license hashes.
 6. `scripts/check-package-contents.mjs` rejects missing or unexpected files in npm's actual dry-run list.
 
 v0.3.0 adds four beta contracts to `addon-metadata`: a separate environment schema 1, the client environment, and the logical and exact TOC variant identities. Metadata schema 2 and the behavior of the parser and registry do not change. See the [migration](MIGRATION-v0.2-to-v0.3.md).

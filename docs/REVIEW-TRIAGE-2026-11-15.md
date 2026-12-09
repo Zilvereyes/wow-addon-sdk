@@ -11,7 +11,7 @@ Reviewer suggestions require reproduction or a documented standard before implem
 
 ## Backlog (not implemented on 2026-11-15)
 - TSTL multi-return typing (`LuaMultiReturn`), nil and table semantics: future TypeScript-to-Lua adapter and API type provider. **Status:** not planned.
-- Retail/Classic API versioning and game-mode resolution: future API-definition provider, not parser/registry internals. **Status:** API names are open, [#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85). Game modes are selected through the caller's policy, and client evidence for other versions is open, [#82](https://github.com/Zilvereyes/wow-addon-sdk/issues/82).
+- Retail/Classic API versioning and game-mode resolution: future API-definition provider, not parser/registry internals. **Status:** API names are read by `game-api-names` from the user's own game, after v0.8.0 ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). Game modes are selected through the caller's policy, and client evidence for other versions is open, [#82](https://github.com/Zilvereyes/wow-addon-sdk/issues/82).
 - X-Embeds, missing files, case mismatches and safe paths: opt-in filesystem validation adapter. **Status:** open, [#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83).
 - Incremental parsing and cache invalidation: future workspace/LSP layer; clear stale entries on file deletion. **Status:** not planned.
 - Packaging: strictly allowlisted game assets and code, path traversal protection, and exclusion of development artifacts. **Status:** not planned for AddOns. The contents of the SDK's own npm packages are checked in CI.

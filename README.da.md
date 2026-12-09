@@ -269,6 +269,20 @@ node examples/luals-globals/create.mjs "C:\Path\To\MyAddon" "C:\Path\To\OtherAdd
 
 Scriptet læser kun de filer, der står i hver `.toc`-fil. Navne, der kun gælder for nogle spilversioner, bliver udeladt. Frame-navne, der begynder med `$parent`, regnes ud efter de regler, spillet bruger. Skabeloner sendes videre i indlæsningsrækkefølge, med hver AddOns afhængigheder først. Funktionen er også nyere end version 0.8.0.
 
+### Navne, som spillet selv har
+
+SDK'et har ingen liste over spillets egne funktioner, fx `CreateFrame`. Ingen af de lister, vi fandt, må kopieres frit. I stedet kan du samle navnene fra dit eget spil:
+
+1. Kopiér mappen `examples/game-api-names/SDKGameApiDump` ind i spillets mappe `Interface/AddOns`. Luk spillet først.
+2. Start spillet, så kun denne AddOn er slået til, og log ind. Log så ud, eller skriv `/reload`.
+3. Lav den gemte fil om til JSON:
+
+```powershell
+node examples/game-api-names/convert.mjs "C:\Path\To\WTF\Account\MyAccount\SavedVariables\SDKGameApiDump.lua" --out game-api.json
+```
+
+`readGameApiNames` læser JSON-filen igen, og `toGameApiDeclarations` giver navnene til den globale registry med typen `game-api`. Hvert navn husker, hvilken spilversion og hvilket build det kom fra. Filen beskriver kun det build, så saml den igen efter en patch. Behold filen for dig selv. Læs mere i [eksemplets vejledning](examples/game-api-names/README.md) (på engelsk). Pakken er også nyere end version 0.8.0.
+
 ### Installér det i dit eget projekt
 
 Pakkerne er ikke på npm, så du installerer dem fra filer:
@@ -293,7 +307,7 @@ Har du brugt en tidligere version, så læs [hvad der er ændret fra 0.7 til 0.8
 
 ### Pakkerne
 
-SDK'et er delt op i ti pakker, så et værktøj kan nøjes med det, det har brug for. `file-references` og `luals-globals` er ikke med i udgivelsen 0.8.0.
+SDK'et er delt op i elleve pakker, så et værktøj kan nøjes med det, det har brug for. `file-references`, `luals-globals` og `game-api-names` er ikke med i udgivelsen 0.8.0.
 
 | Pakke | Hvad den gør | Vigtigste funktioner |
 | --- | --- | --- |
@@ -303,6 +317,7 @@ SDK'et er delt op i ti pakker, så et værktøj kan nøjes med det, det har brug
 | `@wow-addon/xml-analysis` | Finder frames, filhenvisninger og indlejret Lua-kode i XML | `analyzeXml`, `mapXmlValueRanges` |
 | `@wow-addon/file-references` | Finder manglende filer og forkerte store og små bogstaver i stier | `checkFileReferences` |
 | `@wow-addon/luals-globals` | Skriver AddOns' globale navne i en fil til Lua Language Server | `createLuaLsGlobals` |
+| `@wow-addon/game-api-names` | Læser de navne, spillet selv har, samlet fra dit eget spil | `parseGameApiDump`, `readGameApiNames`, `toGameApiDeclarations` |
 | `@wow-addon/global-registry` | Samler globale navne og finder konflikter | `buildGlobalRegistry`, `listGlobals` |
 | `@wow-addon/toc-metadata-adapter` | Gør gemte indstillinger fra `.toc`-filer til globale navne og finder ud af, hvilke der gælder for en spilversion, ud fra regler, du selv angiver | `toGlobalDeclarations`, `buildTocGlobalRegistry`, `selectTocVariant`, `evaluateGlobalConditions`, `resolveGlobalRegistry` |
 | `@wow-addon/addon-metadata` | Fælles datatyper, der beskriver en AddOn | Mest typer |

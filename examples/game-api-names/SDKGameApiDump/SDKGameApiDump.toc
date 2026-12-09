@@ -1,0 +1,5 @@
+## Interface: 11509
+## Title: WoW AddOn SDK Game API Dump
+## Notes: Saves the names of the game API for the WoW AddOn SDK. Enable it alone.
+## SavedVariables: SDKGameApiDumpDB
+SDKGameApiDump.lua

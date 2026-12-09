@@ -22,6 +22,8 @@ After v0.8.0, the new package `@wow-addon/file-references` finds missing files a
 
 The new package `@wow-addon/luals-globals` writes the global names of AddOns in a file for Lua Language Server ([#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84)). It is not in a release yet either.
 
+The new package `@wow-addon/game-api-names` reads the names that the game provides, collected by a dump AddOn in the user's own game ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). It adds the global kind `game-api`. It is not in a release yet.
+
 PR #30 implements private tooling for traversal from the selected TOC, supervised parsing of referenced Lua and XML, and resolution with original source positions. The first full runs did not finish within the operation limit. Later runs did, and a full run was [accepted with known deviations](STAGE-7-ACCEPTANCE.md) on 2026-12-07. See the [implementation plan](IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) and [corpus evidence](REVIEW-SELECTED-SOURCE-CORPUS.md).
 
 See also the [v0.1 → v0.2 migration guide](MIGRATION-v0.1-to-v0.2.md).
@@ -71,7 +73,6 @@ The remaining work is in GitHub issues. [#89](https://github.com/Zilvereyes/wow-
 
 | Open work | Issue |
 | --- | --- |
-| WoW API names for each game version | [#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85) |
 | `1.0.0`: **Consumer API Stability**, SemVer guarantees | [#87](https://github.com/Zilvereyes/wow-addon-sdk/issues/87) |
 
 Publishing on npm is [postponed](https://github.com/Zilvereyes/wow-addon-sdk/issues/86#issuecomment-7532774868) until someone needs it or `1.0.0` is closer.

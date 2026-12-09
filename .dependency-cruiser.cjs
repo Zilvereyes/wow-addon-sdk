@@ -10,6 +10,7 @@ const permitted = {
   'xml-analysis': ['xml-analysis', 'diagnostics', 'global-registry', 'xml-parser'],
   'file-references': ['file-references', 'diagnostics'],
   'luals-globals': ['luals-globals', 'global-registry'],
+  'game-api-names': ['game-api-names', 'global-registry'],
 };
 module.exports = {
   forbidden: [

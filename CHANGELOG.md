@@ -4,6 +4,12 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### Names that the game provides (issue #85 A–D; new package `@wow-addon/game-api-names`)
+
+- Add `parseGameApiDump`, `readGameApiNames` and `toGameApiDeclarations`, with the types `GameApiNames`, `GameApiName` and `GameApiValueType`. They read the names that the game provides, as collected in the user's own game, and give them to the global registry.
+- `examples/game-api-names` has a dump AddOn that saves the game's global names and their types at login, and a script that turns the saved file into JSON. The SDK ships no API data, because no list we found may be copied freely.
+- `GlobalKind` gains `game-api`. Code that handles every kind needs a case for it. See the [migration note](docs/MIGRATION-GAME-API-KIND.md).
+
 ### `$parent` names and XML templates (issue #79; `@wow-addon/xml-analysis`)
 
 - `analyzeXml` now declares frame names that start with `$parent`, and the named children of inherited templates, by the rules seen on Classic Era 1.15.9 (build 71313). Names that depend on untested cases or unknown templates still get no declaration.
