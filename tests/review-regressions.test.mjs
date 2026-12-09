@@ -264,7 +264,7 @@ function auditApiSnapshots(mutate = () => {}) {
       const declarations = name === 'xml-analysis' ?
         ['XmlElementSelector', 'XmlAnalysisPolicy', 'XmlAnalysisOptions', 'XmlFrameCandidate',
           'XmlFileReference', 'XmlInlineScript', 'XmlAnalysisResult', 'XmlMappedSourcePart',
-          'XmlSourceMapping', 'XmlSourceMappingResult']
+          'XmlSourceMapping', 'XmlSourceMappingResult', 'XmlTemplate', 'XmlTemplateChild']
           .map(name => `/** @beta */\nexport interface ${name} {}`).join('\n') +
           '\n/** @beta */\nexport declare function analyzeXml(): unknown;\n' +
           '\n/** @beta */\nexport declare function mapXmlValueRanges(): unknown;\n' :
