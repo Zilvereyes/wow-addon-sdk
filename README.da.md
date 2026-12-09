@@ -151,7 +151,7 @@ Listen viser, hvilke AddOns du har. Udelad `--list-problems`, hvis du vil dele r
 
 ## Brug det i din egen kode
 
-Denne del er til dig, der kan lidt JavaScript. Det er lettest at eksperimentere inde i SDK'ets mappe.
+Denne del er til dig, der kan lidt JavaScript. Det er lettest at eksperimentere inde i SDK'ets mappe. Følg først trin 1–4 ovenfor, så SDK'et er bygget; eksemplerne herunder virker ikke før.
 
 Lav en fil med navnet `my-first-check.mjs` ved siden af `package.json`:
 

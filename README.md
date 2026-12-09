@@ -151,7 +151,7 @@ The list shows which AddOns you have. Leave out `--list-problems` if you want to
 
 ## Use it in your own code
 
-This part is for people who know a little JavaScript. The easiest way to experiment is inside the SDK folder.
+This part is for people who know a little JavaScript. The easiest way to experiment is inside the SDK folder. Do steps 1–4 above first, so that the SDK is built; the examples below do not work before that.
 
 Create a file named `my-first-check.mjs` next to `package.json`:
 
