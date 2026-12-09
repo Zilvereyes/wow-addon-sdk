@@ -1,5 +1,6 @@
 -- Saves the global names that the game provides, for @wow-addon/game-api-names (issue #85).
 -- It only reads the game. Run it with no other AddOns enabled, then log out or /reload.
+-- otherAddOns counts the other AddOns that are loaded, since only loaded code can add globals.
 local ADDON_NAME = ...
 local IDENTIFIER = "^[%a_][%w_]*$"
 local TYPES = { ["function"] = true, table = true, string = true, number = true, boolean = true, userdata = true }
@@ -59,7 +60,7 @@ frame:SetScript("OnEvent", function(self)
     names = names,
   }
   if others > 0 then
-    print(("SDK game API dump: %d other AddOns are enabled. Disable them and run it again."):format(others))
+    print(("SDK game API dump: %d other AddOns are loaded. Disable them and run it again."):format(others))
   else
     print(("SDK game API dump: %d names saved. Log out or /reload to write the file."):format(#names))
   end

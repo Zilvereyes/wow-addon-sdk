@@ -6,11 +6,11 @@ The SDK does not include a list of the names that World of Warcraft provides, su
 
 1. Close the game. Copy the folder `SDKGameApiDump` into the game's `Interface/AddOns` folder.
 2. Start the game. In the AddOns list, disable every other AddOn and enable **WoW AddOn SDK Game API Dump**. If the game says the AddOn is out of date, allow out-of-date AddOns for this run.
-3. Log in to a character. The chat says how many names were saved. If it says that other AddOns are enabled, disable them and try again.
+3. Log in to a character. The chat says how many names were saved. If it says that other AddOns are loaded, disable them and try again.
 4. Log out, or type `/reload`, so that the game writes the file. It is in `WTF/Account/<account>/SavedVariables/SDKGameApiDump.lua`.
 5. Close the game, and remove the `SDKGameApiDump` folder from `Interface/AddOns` again.
 
-The AddOn only reads the game. It saves one variable, `SDKGameApiDumpDB`: the game version, build and interface number that the game reports, its project ID, the date, the number of other enabled AddOns, and the names.
+The AddOn only reads the game. It saves one variable, `SDKGameApiDumpDB`: the game version, build and interface number that the game reports, its project ID, the date, the number of other AddOns that were loaded (an enabled load-on-demand AddOn that has not loaded cannot add names, so it is not counted), and the names.
 
 ## Turn the file into JSON
 
@@ -18,7 +18,7 @@ The AddOn only reads the game. It saves one variable, `SDKGameApiDumpDB`: the ga
 node examples/game-api-names/convert.mjs "C:\Path\To\WTF\Account\MyAccount\SavedVariables\SDKGameApiDump.lua" --out game-api.json
 ```
 
-Build the SDK with `npm run build` first. The script stops with a message if the file was changed or other AddOns were enabled.
+Build the SDK with `npm run build` first. The script stops with a message if the file was changed or other AddOns were loaded.
 
 ## What the file contains, and what it does not
 

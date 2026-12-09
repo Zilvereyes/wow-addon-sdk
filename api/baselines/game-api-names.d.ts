@@ -39,8 +39,9 @@ export interface GameApiNames {
 }
 /**
  * Reads the SavedVariables file that the SDK's dump AddOn wrote. The file must
- * have exactly the form the game writes, the dump must have run without other
- * AddOns, and every name must be valid. The names are sorted by code unit.
+ * have exactly the form the game writes, no other AddOn may have been loaded
+ * when the dump ran, and every name must be valid. Only loaded AddOns can add
+ * globals; an enabled load-on-demand AddOn that has not loaded is not counted. The names are sorted by code unit.
  *
  * @throws TypeError if the text is not such a file.
  * @beta

@@ -191,7 +191,7 @@ By default, `unconditional` and `unknown` names are included. Names that are not
 | `readGameApiNames` | Check a value read from a JSON file and copy it |
 | `toGameApiDeclarations` | Turn the top-level names into `GlobalDeclaration[]` with kind `game-api` and add-on ID `game@<version>.<build>` |
 
-The functions throw `TypeError` for input that is not exactly in the expected form. A dump made while other AddOns were enabled is rejected. The interface number is the one the game reported, not a TOC value. Source positions point to the start of the caller's file label. The package reads no files and ships no game data.
+The functions throw `TypeError` for input that is not exactly in the expected form. A dump made while other AddOns were loaded is rejected; an enabled load-on-demand AddOn that has not loaded is not counted, because it cannot add globals. The interface number is the one the game reported, not a TOC value. Source positions point to the start of the caller's file label. The package reads no files and ships no game data.
 
 ## Compatibility disposition
 

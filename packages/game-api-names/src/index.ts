@@ -98,8 +98,9 @@ function build(game: GameApiNames['game'], date: string, names: readonly GameApi
 
 /**
  * Reads the SavedVariables file that the SDK's dump AddOn wrote. The file must
- * have exactly the form the game writes, the dump must have run without other
- * AddOns, and every name must be valid. The names are sorted by code unit.
+ * have exactly the form the game writes, no other AddOn may have been loaded
+ * when the dump ran, and every name must be valid. Only loaded AddOns can add
+ * globals; an enabled load-on-demand AddOn that has not loaded is not counted. The names are sorted by code unit.
  *
  * @throws TypeError if the text is not such a file.
  * @beta
@@ -128,7 +129,7 @@ export function parseGameApiDump(text: string): GameApiNames {
   const expected = ['dumpVersion', 'version', 'build', 'interface', 'projectId', 'date', 'otherAddOns'];
   if (fields.size !== expected.length || !expected.every(key => fields.has(key))) fail(`The dump must have exactly the fields ${expected.join(', ')} and names.`);
   if (fields.get('dumpVersion') !== 1) fail('Only dump version 1 is supported.');
-  if (fields.get('otherAddOns') !== 0) fail('The dump must run with no other AddOns enabled.');
+  if (fields.get('otherAddOns') !== 0) fail('The dump must run with no other AddOns loaded.');
   const text_ = (key: string): string => { const value = fields.get(key); return typeof value === 'string' ? value : fail(`${key} must be a string.`); };
   const number_ = (key: string): number => { const value = fields.get(key); return typeof value === 'number' ? value : fail(`${key} must be a number.`); };
   names.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
