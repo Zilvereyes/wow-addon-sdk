@@ -7,13 +7,13 @@
 import type { Diagnostic } from '@wow-addon/diagnostics';
 import type { SourceReference } from '@wow-addon/diagnostics';
 
-// @beta (undocumented)
+// @public (undocumented)
 export type ActivationState = 'unconditional' | 'conditional' | 'unknown';
 
-// @beta
+// @public
 export function buildGlobalRegistry(declarations: readonly GlobalDeclaration[]): GlobalRegistry;
 
-// @beta
+// @public
 export interface ConditionDescriptor {
     // (undocumented)
     readonly name: string;
@@ -27,57 +27,57 @@ export interface ConditionDescriptor {
     readonly values: readonly string[];
 }
 
-// @beta
+// @public
 export interface GlobalDeclaration {
     // (undocumented)
-    activationState: ActivationState;
+    readonly activationState: ActivationState;
     // (undocumented)
-    addonId: string;
+    readonly addonId: string;
     readonly conditions?: readonly ConditionDescriptor[];
     // (undocumented)
-    kind: GlobalKind;
+    readonly kind: GlobalKind;
     // (undocumented)
-    name: string;
+    readonly name: string;
     // (undocumented)
-    scope?: GlobalScope;
+    readonly scope?: GlobalScope;
     // (undocumented)
-    source: SourceReference;
+    readonly source: SourceReference;
 }
 
-// @beta
+// @public
 export type GlobalKind = 'saved-variable' | 'frame' | 'lua-global' | 'game-api';
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface GlobalRegistry {
     // (undocumented)
-    diagnostics: Diagnostic[];
+    readonly diagnostics: readonly Diagnostic[];
     // (undocumented)
-    entries: GlobalRegistryEntry[];
+    readonly entries: readonly GlobalRegistryEntry[];
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface GlobalRegistryEntry {
     // (undocumented)
-    declarations: GlobalDeclaration[];
+    readonly declarations: readonly GlobalDeclaration[];
     // (undocumented)
-    name: string;
+    readonly name: string;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export type GlobalScope = 'account' | 'character';
 
-// @beta
+// @public
 export function listGlobals(registry: GlobalRegistry, options?: ListGlobalsOptions): string[];
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface ListGlobalsOptions {
     // (undocumented)
-    includeConditional?: boolean;
+    readonly includeConditional?: boolean;
     // (undocumented)
-    includeUnknown?: boolean;
+    readonly includeUnknown?: boolean;
 }
 
-// @beta
+// @public
 export type ResolvedAvailability = 'active' | 'inactive' | 'unknown';
 
 // (No @packageDocumentation comment for this package)

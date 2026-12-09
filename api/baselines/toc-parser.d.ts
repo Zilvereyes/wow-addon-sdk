@@ -1,13 +1,13 @@
 import { WoWClient, WoWGameMode, type TocParseResult } from '@wow-addon/addon-metadata';
 /**
- * @beta
+ * @public
  */
 export interface TocParseOptions {
     /** Explicit environment selection; never inferred from a Hardcore/SoD TOC suffix. */
-    client?: WoWClient;
-    gameMode?: WoWGameMode;
+    readonly client?: WoWClient;
+    readonly gameMode?: WoWGameMode;
 }
 /**
- * @beta
+ * @public
  */
 export declare function parseToc(content: string, tocPath: string, options?: TocParseOptions): TocParseResult;

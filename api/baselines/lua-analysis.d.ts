@@ -3,10 +3,10 @@ import type { ConditionDescriptor, GlobalDeclaration } from '@wow-addon/global-r
 /**
  * Fixed parser budgets. Corpus callers own stack/heap/deadline supervision.
  *
- * @beta
+ * @public
  */
 export type LuaAnalysisProfile = 'bounded' | 'corpus';
-/** Explicit entry scope; host parameters and variadic permission are never inferred. @beta */
+/** Explicit entry scope; host parameters and variadic permission are never inferred. @public */
 export type LuaAnalysisContext = {
     readonly kind: 'chunk';
 } | {
@@ -19,7 +19,7 @@ export type LuaAnalysisContext = {
  * This package never discovers files or infers TOC reachability. Conditions
  * are copied without interpreting their grammar or truth.
  *
- * @beta
+ * @public
  */
 export interface LuaAnalysisOptions {
     readonly addonId: string;
@@ -34,7 +34,7 @@ export interface LuaAnalysisOptions {
  * mutation or reachability. No backend AST is exposed. Returned trees are
  * independent of inputs and other calls; readonly is not runtime freezing.
  *
- * @beta
+ * @public
  */
 export interface LuaAnalysisResult {
     readonly schemaVersion: 1;
@@ -64,6 +64,6 @@ export interface LuaAnalysisResult {
  * Invalid syntax/resource/input yields no declarations. Native getters remain
  * caller code; only documented input projections are validated/copied.
  *
- * @beta
+ * @public
  */
 export declare function analyzeLua(content: string, sourcePath: string, options: LuaAnalysisOptions): LuaAnalysisResult;

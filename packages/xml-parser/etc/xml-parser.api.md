@@ -7,10 +7,10 @@
 import type { Diagnostic } from '@wow-addon/diagnostics';
 import type { SourceReference } from '@wow-addon/diagnostics';
 
-// @beta
+// @public
 export function parseXml(content: string, sourcePath: string, options?: XmlParseOptions): XmlParseResult;
 
-// @beta
+// @public
 export interface XmlAttribute {
     // (undocumented)
     readonly name: XmlName;
@@ -22,7 +22,7 @@ export interface XmlAttribute {
     readonly value: XmlValue;
 }
 
-// @beta
+// @public
 export interface XmlElement {
     // (undocumented)
     readonly attributes: readonly XmlAttribute[];
@@ -40,7 +40,7 @@ export interface XmlElement {
     readonly source: SourceReference;
 }
 
-// @beta
+// @public
 export interface XmlMappedSpan {
     // (undocumented)
     readonly decodedEnd: number;
@@ -52,7 +52,7 @@ export interface XmlMappedSpan {
     readonly source: SourceReference;
 }
 
-// @beta
+// @public
 export interface XmlName {
     // (undocumented)
     readonly localName: string;
@@ -64,13 +64,13 @@ export interface XmlName {
     readonly qualifiedName: string;
 }
 
-// @beta
+// @public
 export interface XmlParseOptions {
     // (undocumented)
     readonly namespaceAware?: boolean;
 }
 
-// @beta
+// @public
 export interface XmlParseResult {
     // (undocumented)
     readonly complete: boolean;
@@ -84,7 +84,7 @@ export interface XmlParseResult {
     readonly text: readonly XmlText[];
 }
 
-// @beta
+// @public
 export interface XmlText {
     // (undocumented)
     readonly kind: 'text' | 'cdata';
@@ -94,7 +94,7 @@ export interface XmlText {
     readonly value: XmlValue;
 }
 
-// @beta
+// @public
 export interface XmlValue {
     // (undocumented)
     readonly mappings: readonly XmlMappedSpan[];

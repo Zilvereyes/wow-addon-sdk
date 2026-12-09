@@ -8,10 +8,10 @@ import type { ConditionDescriptor } from '@wow-addon/global-registry';
 import type { Diagnostic } from '@wow-addon/diagnostics';
 import type { GlobalDeclaration } from '@wow-addon/global-registry';
 
-// @beta
+// @public
 export function analyzeLua(content: string, sourcePath: string, options: LuaAnalysisOptions): LuaAnalysisResult;
 
-// @beta
+// @public
 export type LuaAnalysisContext = {
     readonly kind: 'chunk';
 } | {
@@ -20,7 +20,7 @@ export type LuaAnalysisContext = {
     readonly variadic: boolean;
 };
 
-// @beta
+// @public
 export interface LuaAnalysisOptions {
     // (undocumented)
     readonly addonId: string;
@@ -34,10 +34,10 @@ export interface LuaAnalysisOptions {
     readonly profile?: LuaAnalysisProfile;
 }
 
-// @beta
+// @public
 export type LuaAnalysisProfile = 'bounded' | 'corpus';
 
-// @beta
+// @public
 export interface LuaAnalysisResult {
     // (undocumented)
     readonly complete: boolean;

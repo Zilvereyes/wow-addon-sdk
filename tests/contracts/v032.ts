@@ -9,7 +9,8 @@ const descriptor: ConditionDescriptor = {
 const legacy: GlobalDeclaration = { name: 'DB', addonId: 'A', kind: 'saved-variable', activationState: 'conditional', source };
 const annotated: GlobalDeclaration = { ...legacy, conditions: [descriptor] };
 buildGlobalRegistry([legacy, annotated]);
-// Existing SourceReference remains shallowly mutable; adapter output copies it.
+// Since issue #103, SourceReference is readonly too.
+// @ts-expect-error positions are readonly
 descriptor.source.range.start.column = 1;
 // @ts-expect-error provider identity is required
 const missingProvider: ConditionDescriptor = { name: 'x', values: [], raw: 'x', source };

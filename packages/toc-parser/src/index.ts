@@ -7,12 +7,12 @@ import {
 import type { Diagnostic, SourceReference } from '@wow-addon/diagnostics';
 
 /**
- * @beta
+ * @public
  */
 export interface TocParseOptions {
   /** Explicit environment selection; never inferred from a Hardcore/SoD TOC suffix. */
-  client?: WoWClient;
-  gameMode?: WoWGameMode;
+  readonly client?: WoWClient;
+  readonly gameMode?: WoWGameMode;
 }
 
 const SUFFIXES: Readonly<Record<string, { client: WoWClient; family: WoWClientFamily }>> = {
@@ -95,11 +95,12 @@ function appendUnique(target: string[], value: string): void {
 }
 
 /**
- * @beta
+ * @public
  */
 export function parseToc(content: string, tocPath: string, options: TocParseOptions = {}): TocParseResult {
   const target = targetFromPath(tocPath, options);
-  const metadata: AddOnMetadata = {
+  // The parser fills the lists in place; callers get the readonly AddOnMetadata.
+  const metadata: { -readonly [K in keyof AddOnMetadata]: AddOnMetadata[K] extends readonly (infer U)[] ? U[] : AddOnMetadata[K] } = {
     schemaVersion: METADATA_SCHEMA_VERSION,
     name: target.name, tocPath, client: target.client, clientFamily: target.family,
     gameMode: options.gameMode ?? WoWGameMode.Unknown, tocSuffix: target.suffix,

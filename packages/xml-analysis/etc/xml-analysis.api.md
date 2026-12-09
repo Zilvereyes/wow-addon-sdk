@@ -11,13 +11,13 @@ import type { SourceRange } from '@wow-addon/diagnostics';
 import type { SourceReference } from '@wow-addon/diagnostics';
 import type { XmlValue } from '@wow-addon/xml-parser';
 
-// @beta
+// @public
 export function analyzeXml(content: string, sourcePath: string, options: XmlAnalysisOptions): XmlAnalysisResult;
 
-// @beta
+// @public
 export function mapXmlValueRanges(content: string, sourcePath: string, value: XmlValue, ranges: readonly SourceRange[]): XmlSourceMappingResult;
 
-// @beta
+// @public
 export interface XmlAnalysisOptions {
     // (undocumented)
     readonly addonId: string;
@@ -28,7 +28,7 @@ export interface XmlAnalysisOptions {
     readonly templates?: readonly XmlTemplate[];
 }
 
-// @beta
+// @public
 export interface XmlAnalysisPolicy {
     // (undocumented)
     readonly frameElements: readonly XmlElementSelector[];
@@ -44,7 +44,7 @@ export interface XmlAnalysisPolicy {
     readonly scriptElements: readonly XmlElementSelector[];
 }
 
-// @beta
+// @public
 export interface XmlAnalysisResult {
     // (undocumented)
     readonly complete: boolean;
@@ -63,7 +63,7 @@ export interface XmlAnalysisResult {
     readonly templates: readonly XmlTemplate[];
 }
 
-// @beta
+// @public
 export interface XmlElementSelector {
     // (undocumented)
     readonly localName: string;
@@ -71,7 +71,7 @@ export interface XmlElementSelector {
     readonly namespaceUri: string | null;
 }
 
-// @beta
+// @public
 export interface XmlFileReference {
     // (undocumented)
     readonly elementIndex: number;
@@ -83,7 +83,7 @@ export interface XmlFileReference {
     readonly target: XmlValue;
 }
 
-// @beta
+// @public
 export interface XmlFrameCandidate {
     // (undocumented)
     readonly declarationIndex: number | null;
@@ -99,7 +99,7 @@ export interface XmlFrameCandidate {
     readonly virtual: XmlValue | null;
 }
 
-// @beta
+// @public
 export interface XmlInlineScript {
     // (undocumented)
     readonly body: XmlValue;
@@ -111,7 +111,7 @@ export interface XmlInlineScript {
     readonly source: SourceReference;
 }
 
-// @beta
+// @public
 export interface XmlMappedSourcePart {
     // (undocumented)
     readonly decodedRange: SourceRange;
@@ -121,7 +121,7 @@ export interface XmlMappedSourcePart {
     readonly source: SourceReference;
 }
 
-// @beta
+// @public
 export interface XmlSourceMapping {
     // (undocumented)
     readonly decodedRange: SourceRange;
@@ -129,7 +129,7 @@ export interface XmlSourceMapping {
     readonly parts: readonly XmlMappedSourcePart[];
 }
 
-// @beta
+// @public
 export interface XmlSourceMappingResult {
     // (undocumented)
     readonly complete: boolean;
@@ -141,7 +141,7 @@ export interface XmlSourceMappingResult {
     readonly schemaVersion: 1;
 }
 
-// @beta
+// @public
 export interface XmlTemplate {
     // (undocumented)
     readonly children: readonly XmlTemplateChild[];
@@ -151,7 +151,7 @@ export interface XmlTemplate {
     readonly source: SourceReference;
 }
 
-// @beta
+// @public
 export interface XmlTemplateChild {
     // (undocumented)
     readonly name: string | null;

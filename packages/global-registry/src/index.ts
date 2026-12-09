@@ -1,33 +1,33 @@
 import type { Diagnostic, SourceReference } from '@wow-addon/diagnostics';
 
 /**
- * @beta
+ * @public
  */
 export type ActivationState = 'unconditional' | 'conditional' | 'unknown';
 /**
  * Derived availability only; static declarations retain ActivationState.
  *
- * @beta
+ * @public
  */
 export type ResolvedAvailability = 'active' | 'inactive' | 'unknown';
 /**
  * `game-api` marks a name that the game provides, such as one read by
  * `@wow-addon/game-api-names`.
  *
- * @beta
+ * @public
  */
 export type GlobalKind = 'saved-variable' | 'frame' | 'lua-global' | 'game-api';
 /**
- * @beta
+ * @public
  */
 export type GlobalScope = 'account' | 'character';
 
 /**
  * Opaque condition provenance supplied by an adapter/provider. The registry
  * retains these fields without interpreting grammar, validity or truth.
- * Readonly is shallow; SourceReference retains its existing mutable shape.
+ * SourceReference and its positions are readonly too (issue #103).
  *
- * @beta
+ * @public
  */
 export interface ConditionDescriptor {
   readonly providerId: string;
@@ -40,52 +40,54 @@ export interface ConditionDescriptor {
 /**
  * Provider-neutral global symbol; origin-specific metadata belongs to the adapter, not the registry.
  *
- * @beta
+ * @public
  */
 export interface GlobalDeclaration {
-  name: string;
-  addonId: string;
-  kind: GlobalKind;
-  scope?: GlobalScope;
-  activationState: ActivationState;
-  source: SourceReference;
+  readonly name: string;
+  readonly addonId: string;
+  readonly kind: GlobalKind;
+  readonly scope?: GlobalScope;
+  readonly activationState: ActivationState;
+  readonly source: SourceReference;
   /** Missing/empty provenance never overrides activationState or implies truth. */
   readonly conditions?: readonly ConditionDescriptor[];
 }
 
 /**
- * @beta
+ * @public
  */
 export interface GlobalRegistryEntry {
-  name: string;
-  declarations: GlobalDeclaration[];
+  readonly name: string;
+  readonly declarations: readonly GlobalDeclaration[];
 }
 
 /**
- * @beta
+ * @public
  */
 export interface GlobalRegistry {
-  entries: GlobalRegistryEntry[];
-  diagnostics: Diagnostic[];
+  readonly entries: readonly GlobalRegistryEntry[];
+  readonly diagnostics: readonly Diagnostic[];
 }
 
 /**
- * @beta
+ * @public
  */
 export interface ListGlobalsOptions {
-  includeConditional?: boolean;
-  includeUnknown?: boolean;
+  readonly includeConditional?: boolean;
+  readonly includeUnknown?: boolean;
 }
 
 /**
  * Preserve first-seen order and all provenance; warn on incompatible scopes within one addon.
  *
- * @beta
+ * @public
  */
 export function buildGlobalRegistry(declarations: readonly GlobalDeclaration[]): GlobalRegistry {
-  const entries = new Map<string, GlobalRegistryEntry>();
+  // Entries are filled in place here; callers get readonly GlobalRegistryEntry values.
+  type Building = { name: string; declarations: GlobalDeclaration[] };
+  const entries = new Map<string, Building>();
   // Full provenance stays in each entry; conflict detection only needs the first opposite scope.
-  const firstSavedVariableScopes = new Map<GlobalRegistryEntry,
+  const firstSavedVariableScopes = new Map<Building,
     Map<string, Partial<Record<GlobalScope, GlobalDeclaration>>>>();
   const diagnostics: Diagnostic[] = [];
   for (const declaration of declarations) {
@@ -126,7 +128,7 @@ export function buildGlobalRegistry(declarations: readonly GlobalDeclaration[]):
 /**
  * Only unconditionally available symbols are returned unless explicitly requested.
  *
- * @beta
+ * @public
  */
 export function listGlobals(registry: GlobalRegistry, options: ListGlobalsOptions = {}): string[] {
   const permitted = (state: ActivationState): boolean =>

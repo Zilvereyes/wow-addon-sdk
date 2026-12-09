@@ -1,12 +1,12 @@
 /**
  * Independent, JSON-serializable contracts. VS Code/LuaLS/Continue are intentionally absent.
  *
- * @beta
+ * @public
  */
 export const METADATA_SCHEMA_VERSION = 2 as const;
 
 /**
- * @beta
+ * @public
  */
 export enum WoWClient {
   Unknown = 'unknown',
@@ -21,7 +21,7 @@ export enum WoWClient {
 /**
  * Hardcore and Season of Discovery are game modes, not unique WOW_PROJECT_ID values.
  *
- * @beta
+ * @public
  */
 export enum WoWGameMode {
   Unknown = 'unknown',
@@ -31,113 +31,113 @@ export enum WoWGameMode {
 }
 
 /**
- * @beta
+ * @public
  */
 export type WoWClientFamily = 'unknown' | 'classic' | 'mainline';
 import type { Diagnostic, SourceReference } from '@wow-addon/diagnostics';
 
 /**
- * @beta
+ * @public
  */
 export type SavedVariableScope = 'account' | 'character';
 
 /**
- * @beta
+ * @public
  */
 export interface InlineCondition {
   /** Original casing is preserved. Interpret the name case-insensitively. */
-  name: string;
-  values: string[];
-  raw: string;
-  source: SourceReference;
+  readonly name: string;
+  readonly values: readonly string[];
+  readonly raw: string;
+  readonly source: SourceReference;
 }
 
 /**
- * @beta
+ * @public
  */
 export interface MetadataDirective {
-  name: string;
-  normalizedName: string;
-  value: string;
-  rawValue: string;
-  source: SourceReference;
-  conditions: InlineCondition[];
+  readonly name: string;
+  readonly normalizedName: string;
+  readonly value: string;
+  readonly rawValue: string;
+  readonly source: SourceReference;
+  readonly conditions: readonly InlineCondition[];
 }
 
 /**
- * @beta
+ * @public
  */
 export interface AddOnFileReference {
-  path: string;
-  source: SourceReference;
-  conditions: InlineCondition[];
+  readonly path: string;
+  readonly source: SourceReference;
+  readonly conditions: readonly InlineCondition[];
 }
 
 /**
- * @beta
+ * @public
  */
 export interface SavedVariableDeclaration {
-  name: string;
-  scope: SavedVariableScope;
-  validIdentifier: boolean;
-  source: SourceReference;
-  conditions: InlineCondition[];
+  readonly name: string;
+  readonly scope: SavedVariableScope;
+  readonly validIdentifier: boolean;
+  readonly source: SourceReference;
+  readonly conditions: readonly InlineCondition[];
 }
 
 /**
- * @beta
+ * @public
  */
 export interface AddOnMetadata {
-  schemaVersion: typeof METADATA_SCHEMA_VERSION;
-  name: string;
-  tocPath: string;
+  readonly schemaVersion: typeof METADATA_SCHEMA_VERSION;
+  readonly name: string;
+  readonly tocPath: string;
   /** Specific client, if deducible from suffix. Unknown for family-wide TOCs. */
-  client: WoWClient;
-  clientFamily: WoWClientFamily;
-  gameMode: WoWGameMode;
-  tocSuffix: string | null;
+  readonly client: WoWClient;
+  readonly clientFamily: WoWClientFamily;
+  readonly gameMode: WoWGameMode;
+  readonly tocSuffix: string | null;
   /** First interface version retained for compatibility; see interfaceVersions. */
-  interface?: string;
-  interfaceVersions: string[];
-  savedVariables: string[];
-  savedVariablesPerCharacter: string[];
-  dependencies: string[];
-  optionalDependencies: string[];
-  files: string[];
-  embeddedLibraries: string[];
+  readonly interface?: string;
+  readonly interfaceVersions: readonly string[];
+  readonly savedVariables: readonly string[];
+  readonly savedVariablesPerCharacter: readonly string[];
+  readonly dependencies: readonly string[];
+  readonly optionalDependencies: readonly string[];
+  readonly files: readonly string[];
+  readonly embeddedLibraries: readonly string[];
   /** Plain object for wire/JSON safety; directive spellings are retained. */
-  customMetadata: Record<string, string[]>;
+  readonly customMetadata: Readonly<Record<string, readonly string[]>>;
   /** Lossless semantic entries, including duplicates/conditions. */
-  directives: MetadataDirective[];
-  fileEntries: AddOnFileReference[];
-  savedVariableDeclarations: SavedVariableDeclaration[];
-  sourceReferences: SourceReference[];
+  readonly directives: readonly MetadataDirective[];
+  readonly fileEntries: readonly AddOnFileReference[];
+  readonly savedVariableDeclarations: readonly SavedVariableDeclaration[];
+  readonly sourceReferences: readonly SourceReference[];
 }
 
 /**
- * @beta
+ * @public
  */
 export interface TocEntry {
-  kind: 'blank' | 'comment' | 'directive' | 'file' | 'invalid';
-  raw: string;
-  source: SourceReference;
-  directive?: MetadataDirective;
-  fileEntry?: AddOnFileReference;
+  readonly kind: 'blank' | 'comment' | 'directive' | 'file' | 'invalid';
+  readonly raw: string;
+  readonly source: SourceReference;
+  readonly directive?: MetadataDirective;
+  readonly fileEntry?: AddOnFileReference;
 }
 
 /**
- * @beta
+ * @public
  */
 export interface TocParseResult {
-  metadata: AddOnMetadata;
-  entries: TocEntry[];
-  diagnostics: Diagnostic[];
+  readonly metadata: AddOnMetadata;
+  readonly entries: readonly TocEntry[];
+  readonly diagnostics: readonly Diagnostic[];
 }
 
 /**
  * Version of the separate client-environment input; metadata remains schema 2.
  *
- * @beta
+ * @public
  */
 export const CLIENT_ENVIRONMENT_SCHEMA_VERSION = 1 as const;
 
@@ -147,7 +147,7 @@ export const CLIENT_ENVIRONMENT_SCHEMA_VERSION = 1 as const;
  * must be diagnosed by a selector rather than silently repaired.
  * Readonly fields are a TypeScript contract, not runtime validation or freezing.
  *
- * @beta
+ * @public
  */
 export interface ClientEnvironment {
   readonly schemaVersion: typeof CLIENT_ENVIRONMENT_SCHEMA_VERSION;
@@ -163,7 +163,7 @@ export interface ClientEnvironment {
  * supplies a non-empty opaque ID shared by all variants of one logical AddOn.
  * No path, case or Unicode normalization is implied; validation is caller-owned.
  *
- * @beta
+ * @public
  */
 export interface AddOnIdentity {
   readonly logicalAddonId: string;
@@ -175,7 +175,7 @@ export interface AddOnIdentity {
  * original path, supplied suffix and UTF-16 source reference without normalization.
  * Readonly is shallow: the existing SourceReference shape remains unchanged.
  *
- * @beta
+ * @public
  */
 export interface TocVariantIdentity extends AddOnIdentity {
   readonly tocVariantId: string;
