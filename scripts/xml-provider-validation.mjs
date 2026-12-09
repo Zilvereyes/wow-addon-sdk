@@ -211,6 +211,8 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
       if (!inTemplate && virtual?.value === 'true' && literal) {
         orderOf.set(index, ++order);
         versions.set(name.value, [...(versions.get(name.value) ?? []), index]);
+        // Derive it now, so that a later template only reads cached entries and the recursion stays shallow.
+        entries(index);
       }
       templateOf.set(index, inTemplate || virtual?.value === 'true');
     } else templateOf.set(index, inTemplate);
@@ -265,6 +267,7 @@ export function verifyXmlProvider(result, syntax, content, filename, policy,
   for (const [index, script] of result.scripts.entries()) {
     assert.deepEqual(script, expectedScripts[index]); mapped(script.body, expectedScripts[index].body);
   }
+  for (const template of result.templates) records += 1 + template.children.length;
   assert.ok(records <= 50000);
   assert.equal(result.complete, expectedWarningSources.size === 0);
   // Every ambiguous element needs an XUI0004 on its complete original source;

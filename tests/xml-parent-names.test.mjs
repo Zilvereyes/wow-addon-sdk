@@ -179,3 +179,24 @@ test('the repository XML check derives the same names and templates, also for lo
   assert.equal(check(chain).outcome, 'validated');
   assert.ok(Date.now() - started < 5000);
 });
+
+test('a file whose root is not in the policy passes the input templates on', () => {
+  const first = analyze('<Ui><Frame name="T" virtual="true"><Frames><Frame name="$parentA"/></Frames></Frame></Ui>');
+  const skipped = analyze('<Other/>', { templates: first.templates });
+  assert.deepEqual(skipped.diagnostics.map(d => d.code), ['XUI0004']);
+  assert.deepEqual(skipped.templates, first.templates);
+  assert.deepEqual(names(analyze('<Ui><Frame name="I" inherits="T"/></Ui>', { templates: skipped.templates })), ['I', 'IA']);
+});
+
+test('the repository XML check handles a long chain of templates', async () => {
+  const { parseXml } = await import('@wow-addon/xml-parser');
+  const { verifyXmlProvider } = await import('../scripts/xml-provider-validation.mjs');
+  let content = '<Ui><Frame name="T0" virtual="true"><Frames><Frame name="$parentA"/></Frames></Frame>';
+  for (let i = 1; i < 6000; i++) content += `<Frame name="T${i}" virtual="true" inherits="T${i - 1}"/>`;
+  content += '<Frame name="I" inherits="T5999"/></Ui>';
+  const options = { addonId: 'Probe', policy: policy(plain) };
+  const result = analyzeXml(content, 'Fixture.xml', options);
+  assert.equal(result.complete, true);
+  assert.equal(verifyXmlProvider(result, parseXml(content, 'Fixture.xml'), content, 'Fixture.xml', options.policy,
+    { addonId: 'Probe', conditions: [] }).outcome, 'validated');
+});

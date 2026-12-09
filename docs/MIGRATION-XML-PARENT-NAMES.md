@@ -30,7 +30,8 @@ A name gets no declaration when it depends on something that was not tested: a `
   let templates: readonly XmlTemplate[] = [];
   for (const file of filesInLoadOrder) {
     const result = analyzeXml(file.text, file.path, { addonId, policy, templates });
-    // A failed result returns no templates. Keep the earlier ones.
+    // A failed result returns no templates. Keep the earlier ones. A file whose root
+    // is not in the policy's roots passes the templates on unchanged.
     if (!result.diagnostics.some(item => item.severity === 'error')) templates = result.templates;
   }
   ~~~

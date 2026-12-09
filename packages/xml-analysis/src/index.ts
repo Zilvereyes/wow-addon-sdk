@@ -150,7 +150,8 @@ function copySource(source: SourceReference): SourceReference {
  * the file or given in `templates` are used. Names that depend on untested
  * rules or unknown templates get no declaration. Templates passed on from
  * the input count toward the output limit. A failed result returns no
- * templates, so callers keep their previous list.
+ * templates, so callers keep their previous list. A file whose root is not
+ * in `policy.roots` passes the input templates on unchanged.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */
@@ -391,7 +392,13 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
     const matches = (element: XmlElement, role: typeof roles[number]) => policy[role].has(key(element.name.namespaceUri, element.name.localName));
     const warning = (element: XmlElement) => diagnostics.push({ code: 'XUI0004', severity: 'warning', message: messages.XUI0004!, source: copySource(element.source) });
     const root = syntax.elements[0]!;
-    if (!matches(root, 'roots')) { warning(root); return empty(diagnostics); }
+    if (!matches(root, 'roots')) {
+      warning(root);
+      // Nothing in this file is analyzed, so the input templates are passed on unchanged.
+      const passed = new Map<string, XmlTemplate>();
+      for (const template of inputTemplates) { count(); template.children.forEach(() => count()); passed.delete(template.name); passed.set(template.name, template); }
+      return { ...empty(diagnostics), templates: [...passed.values()] };
+    }
     function copyValue(value: XmlValue): XmlValue {
       return { value: value.value, source: copySource(value.source), mappings: value.mappings.map(mapping => {
         count(); return { decodedStart: mapping.decodedStart, decodedEnd: mapping.decodedEnd, kind: mapping.kind, source: copySource(mapping.source) };

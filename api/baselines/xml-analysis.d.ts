@@ -97,7 +97,8 @@ export interface XmlAnalysisResult {
  * the file or given in `templates` are used. Names that depend on untested
  * rules or unknown templates get no declaration. Templates passed on from
  * the input count toward the output limit. A failed result returns no
- * templates, so callers keep their previous list.
+ * templates, so callers keep their previous list. A file whose root is not
+ * in `policy.roots` passes the input templates on unchanged.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */
