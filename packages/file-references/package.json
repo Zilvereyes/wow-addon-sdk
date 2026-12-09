@@ -1,6 +1,6 @@
 {
   "name": "@wow-addon/file-references",
-  "version": "0.8.0",
+  "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -14,7 +14,7 @@
     "dist"
   ],
   "dependencies": {
-    "@wow-addon/diagnostics": "0.8.0"
+    "@wow-addon/diagnostics": "1.0.0"
   },
   "license": "MIT"
 }

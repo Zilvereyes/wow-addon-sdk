@@ -1,6 +1,6 @@
 # Migration: the global kind `game-api`
 
-This change is not released yet. It adds the package `@wow-addon/game-api-names` and one member to a type in `@wow-addon/global-registry`. Runtime results of the existing packages do not change.
+This change is part of version 1.0.0. It adds the package `@wow-addon/game-api-names` and one member to a type in `@wow-addon/global-registry`. Runtime results of the existing packages do not change.
 
 ## What changes
 

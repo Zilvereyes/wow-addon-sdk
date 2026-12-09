@@ -1,8 +1,14 @@
 # Changelog
 
-Changes are recorded by release. This project is in pre-1.0 development.
+Changes are recorded by release. From 1.0.0, version numbers follow the [API policy](docs/API-POLICY.md#rules-for-public-exports).
 
 ## [Unreleased]
+
+No changes yet.
+
+## [1.0.0] - 2026-12-10
+
+The first stable version. The 80 exports of the eight packages from 0.8.0 are `@public`, and the three new packages are `@beta`. It is a GitHub release with package files and is not published on npm. See the [migration guide](docs/MIGRATION-v0.8-to-v1.0.md) for the changes that can affect your code.
 
 ### New union members
 
@@ -273,5 +279,6 @@ This is the first version with package files, as a GitHub pre-release. It is not
 
 - Initial prototype: TOC parser, metadata model and SavedVariables registry.
 
-[Unreleased]: https://github.com/Zilvereyes/wow-addon-sdk/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Zilvereyes/wow-addon-sdk/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v1.0.0
 [0.8.0]: https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.8.0
