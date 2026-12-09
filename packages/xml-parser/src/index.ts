@@ -1,36 +1,36 @@
 import { SaxesParser } from 'saxes';
 import type { Diagnostic, SourceReference } from '@wow-addon/diagnostics';
 
-/** XML 1.0 document options. Namespace constraints are enabled by default. @beta */
+/** XML 1.0 document options. Namespace constraints are enabled by default. @public */
 export interface XmlParseOptions { readonly namespaceAware?: boolean; }
-/** An owned expanded name; namespace processing never changes original spelling. @beta */
+/** An owned expanded name; namespace processing never changes original spelling. @public */
 export interface XmlName {
   readonly qualifiedName: string;
   readonly localName: string;
   readonly prefix: string | null;
   readonly namespaceUri: string | null;
 }
-/** Original provenance of a decoded UTF-16 interval, end exclusive. @beta */
+/** Original provenance of a decoded UTF-16 interval, end exclusive. @public */
 export interface XmlMappedSpan {
   readonly decodedStart: number;
   readonly decodedEnd: number;
   readonly kind: 'literal' | 'normalized' | 'entity';
   readonly source: SourceReference;
 }
-/** Literal runs map by offset; overlapping entity/normalized spans map whole. @beta */
+/** Literal runs map by offset; overlapping entity/normalized spans map whole. @public */
 export interface XmlValue {
   readonly value: string;
   readonly source: SourceReference;
   readonly mappings: readonly XmlMappedSpan[];
 }
-/** Attribute ranges include spelling and quotes; value ranges exclude quotes. @beta */
+/** Attribute ranges include spelling and quotes; value ranges exclude quotes. @public */
 export interface XmlAttribute {
   readonly name: XmlName;
   readonly nameSource: SourceReference;
   readonly value: XmlValue;
   readonly source: SourceReference;
 }
-/** Preorder element projection. Self-closing elements have no closeSource. @beta */
+/** Preorder element projection. Self-closing elements have no closeSource. @public */
 export interface XmlElement {
   readonly name: XmlName;
   readonly nameSource: SourceReference;
@@ -40,13 +40,13 @@ export interface XmlElement {
   readonly parentIndex: number | null;
   readonly attributes: readonly XmlAttribute[];
 }
-/** Original-order text inside an element; CDATA sources exclude delimiters. @beta */
+/** Original-order text inside an element; CDATA sources exclude delimiters. @public */
 export interface XmlText {
   readonly parentIndex: number;
   readonly kind: 'text' | 'cdata';
   readonly value: XmlValue;
 }
-/** Complete describes syntax and provenance only, not schema or game loading. @beta */
+/** Complete describes syntax and provenance only, not schema or game loading. @public */
 export interface XmlParseResult {
   readonly schemaVersion: 1;
   readonly complete: boolean;
@@ -76,7 +76,7 @@ const whitespace = (unit: string | undefined) => unit !== undefined && /[ \t\r\n
  * are caller code; only the documented option is consumed, once. Returned
  * records are owned per call (readonly types do not imply runtime freezing).
  * Callers own heap/deadline supervision; this pure API is not a JS sandbox.
- * @beta
+ * @public
  */
 export function parseXml(content: string, sourcePath: string, options?: XmlParseOptions): XmlParseResult {
   const inputLimit = 1024 * 1024;

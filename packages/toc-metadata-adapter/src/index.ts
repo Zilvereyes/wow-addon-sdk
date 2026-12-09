@@ -11,7 +11,7 @@ import { buildGlobalRegistry } from '@wow-addon/global-registry';
  * Nonempty condition lists are copied independently per declaration; empty lists
  * omit the optional field. Existing declaration source references stay shared.
  *
- * @beta
+ * @public
  */
 export function toGlobalDeclarations(addons: readonly AddOnMetadata[]): GlobalDeclaration[] {
   const output: GlobalDeclaration[] = [];
@@ -43,7 +43,7 @@ export function toGlobalDeclarations(addons: readonly AddOnMetadata[]): GlobalDe
 /**
  * Convenience function; the registry itself never imports metadata or TOC.
  *
- * @beta
+ * @public
  */
 export function buildTocGlobalRegistry(addons: readonly AddOnMetadata[]): GlobalRegistry {
   return buildGlobalRegistry(toGlobalDeclarations(addons));
@@ -56,7 +56,7 @@ export function buildTocGlobalRegistry(addons: readonly AddOnMetadata[]): Global
  * or hyphen. Null denotes an exact unsuffixed base filename; priority order is
  * significant and duplicates are invalid, including case-equivalent suffixes.
  *
- * @beta
+ * @public
  */
 export interface TocSelectionPolicy {
   readonly schemaVersion: 1;
@@ -72,7 +72,7 @@ export interface TocSelectionPolicy {
  * One caller-grouped source variant and its separately parsed metadata.
  * Existing nested metadata/source contracts remain shallowly readonly.
  *
- * @beta
+ * @public
  */
 export interface TocSelectionCandidate {
   readonly identity: TocVariantIdentity;
@@ -84,7 +84,7 @@ export interface TocSelectionCandidate {
  * Source references are copied so result edits cannot mutate input provenance.
  * The shared Diagnostic contract remains unchanged.
  *
- * @beta
+ * @public
  */
 export interface TocSelectionIssue {
   readonly code: 'TOCSEL0001' | 'TOCSEL0002' | 'TOCSEL0003' | 'TOCSEL0004';
@@ -96,7 +96,7 @@ export interface TocSelectionIssue {
  * Derived selection only: selectedVariantId is present exactly for selected.
  * No metadata, static registry or condition activation is changed.
  *
- * @beta
+ * @public
  */
 export interface TocSelectionResult {
   readonly status: 'selected' | 'no-match' | 'unresolved' | 'ambiguous' | 'invalid';
@@ -171,7 +171,7 @@ function selectionResult(
  * Runtime checks validate the fields consumed by selection, not every field
  * in the legacy metadata payload. Native objects/getters remain caller code.
  *
- * @beta
+ * @public
  */
 export function selectTocVariant(
   environment: ClientEnvironment,
@@ -260,7 +260,7 @@ export function selectTocVariant(
  * One reusable caller rule. Provider identity, field, operation and comparison
  * retain the same structure previously inlined in ConditionEvaluationPolicy.
  *
- * @beta
+ * @public
  */
 export interface ConditionEvaluationRule {
   readonly providerId: string;
@@ -275,7 +275,7 @@ export interface ConditionEvaluationRule {
  * Provider IDs always match exactly; ASCII comparison folds A-Z only.
  * Values are ORed within a rule, with conservative AND across conditions.
  *
- * @beta
+ * @public
  */
 export interface ConditionEvaluationPolicy {
   readonly schemaVersion: 1;
@@ -288,7 +288,7 @@ export interface ConditionEvaluationPolicy {
  * Fixed explanation with independent source copies. Context-only issues may
  * have no source; malformed source objects are never repaired or fabricated.
  *
- * @beta
+ * @public
  */
 export interface ConditionEvaluationIssue {
   readonly code: 'CONDEVAL0001' | 'CONDEVAL0002' | 'CONDEVAL0003' |
@@ -301,7 +301,7 @@ export interface ConditionEvaluationIssue {
  * Derived condition availability under the supplied caller policy only.
  * This does not select a TOC or alter static declaration/registry visibility.
  *
- * @beta
+ * @public
  */
 export interface ConditionEvaluationResult {
   readonly availability: ResolvedAvailability;
@@ -405,7 +405,7 @@ function validConditionDescriptor(value: unknown): value is ConditionDescriptor 
  * source-content bound. Ordinary malformed JSON shapes produce unknown.
  * Native objects/getters remain caller code, not a sandbox boundary.
  *
- * @beta
+ * @public
  */
 export function evaluateGlobalConditions(
   declaration: GlobalDeclaration,
@@ -481,7 +481,7 @@ export function evaluateGlobalConditions(
  * Caller-supplied provider batch associated with one exact candidate variant.
  * Multiple batches for one provider/variant retain order and duplicates.
  *
- * @beta
+ * @public
  */
 export interface ProviderDeclarationSet {
   readonly providerId: string;
@@ -493,7 +493,7 @@ export interface ProviderDeclarationSet {
  * One caller-scoped logical AddOn, its variants and explicit selection policy.
  * Provider sets supplement automatic SavedVariables from the selected metadata.
  *
- * @beta
+ * @public
  */
 export interface GlobalResolutionInput extends AddOnIdentity {
   readonly addonBaseName: string;
@@ -506,7 +506,7 @@ export interface GlobalResolutionInput extends AddOnIdentity {
  * Selected declaration with independent copies and explicit derived evaluation.
  * The copied declaration uses logical identity; originalAddonId stays exact.
  *
- * @beta
+ * @public
  */
 export interface ResolvedGlobalDeclaration {
   readonly logicalAddonId: string;
@@ -521,7 +521,7 @@ export interface ResolvedGlobalDeclaration {
  * Fixed root/group failure with available canonical copied provenance only.
  * Selection and evaluation keep their existing issue contracts separately.
  *
- * @beta
+ * @public
  */
 export interface GlobalResolutionIssue {
   readonly code: 'RESOLVE0001' | 'RESOLVE0002' | 'RESOLVE0003';
@@ -536,7 +536,7 @@ export interface GlobalResolutionIssue {
  * complete concerns consumed projections/availability, not source parse errors.
  * Partial results retain the independently known active subset.
  *
- * @beta
+ * @public
  */
 export interface ResolvedGlobalRegistry {
   readonly schemaVersion: 1;
@@ -607,7 +607,7 @@ function associatedProvider(value: unknown, variants: ReadonlySet<string>): valu
  * Consumed projection checks do not prove parse correctness or graph reachability;
  * native object/getter behavior remains caller code.
  *
- * @beta
+ * @public
  */
 export function resolveGlobalRegistry(
   environment: ClientEnvironment,

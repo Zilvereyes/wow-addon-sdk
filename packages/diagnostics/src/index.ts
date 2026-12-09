@@ -1,41 +1,41 @@
 /**
  * Shared, editor-agnostic diagnostic contracts. All positions are 0-based UTF-16; ends are exclusive.
  *
- * @beta
+ * @public
  */
 export interface SourcePosition {
-  line: number;
-  column: number;
+  readonly line: number;
+  readonly column: number;
 }
 
 /**
- * @beta
+ * @public
  */
 export interface SourceRange {
-  start: SourcePosition;
-  end: SourcePosition;
+  readonly start: SourcePosition;
+  readonly end: SourcePosition;
 }
 
 /**
- * @beta
+ * @public
  */
 export interface SourceReference {
-  file: string;
-  range: SourceRange;
+  readonly file: string;
+  readonly range: SourceRange;
 }
 
 /**
- * @beta
+ * @public
  */
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
 /**
- * @beta
+ * @public
  */
 export interface Diagnostic {
-  code: string;
-  severity: DiagnosticSeverity;
-  message: string;
-  source: SourceReference;
-  related?: SourceReference[];
+  readonly code: string;
+  readonly severity: DiagnosticSeverity;
+  readonly message: string;
+  readonly source: SourceReference;
+  readonly related?: readonly SourceReference[];
 }

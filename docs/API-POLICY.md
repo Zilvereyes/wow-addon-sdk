@@ -1,10 +1,33 @@
 # API Compatibility Policy
 
-## Before 1.0
+## Public and beta exports
 
-The SDK is in active development. Public TypeScript APIs can change. All 96 intentional exports use `@beta`: the five core packages retain 52 reviewed declarations, with five Lua, nine XML syntax, fourteen XML analysis, five file reference, five Lua Language Server and six game API names exports (21 runtime values/functions, 75 type-only contracts overall). `@public` is reserved for an explicit consumer-stability decision, normally v1.0. API changes require reviewed declaration snapshots in `api/baselines`, reviewed reports in `packages/*/etc/*.api.md` and migration notes. The [public surface inventory](PUBLIC-SURFACE.md) records each consumer purpose; [inline Lua A–E](PROPOSAL-INLINE-LUA.md) and [migration](MIGRATION-v0.6-to-v0.7.md) record the approved additive context/mapping contracts.
+There are 96 exports (21 runtime values or functions, 75 type-only). The plan approved in [#87](https://github.com/Zilvereyes/wow-addon-sdk/issues/87) decides their status, and [#103](https://github.com/Zilvereyes/wow-addon-sdk/issues/103) carries it out:
 
-Literal unions are closed for the installed version. Adding an issue code, reason, status or other member can break exhaustive TypeScript switches and must be reviewed/documented as a compatibility change. Existing members are not widened to string during this checkpoint. Beta status allows deliberate evolution; it does not promise that new union members are source-compatible. Version-tolerant callers need an unsupported-data fallback and conservative availability handling. See the [pre-freeze review](PRE-FREEZE-REVIEW.md).
+| Status | Packages | Exports |
+| --- | --- | ---: |
+| `@public` | diagnostics, addon-metadata, toc-parser, global-registry, toc-metadata-adapter, lua-analysis, xml-parser, xml-analysis | 80 |
+| `@beta` | file-references, luals-globals, game-api-names | 16 |
+
+The public packages are the eight in the 0.8.0 release. The beta packages are newer, have no users yet, and can still change in any version. They can become `@public` in a later minor version. Every field of a public type is `readonly`; see the [migration note](MIGRATION-READONLY.md).
+
+Until 1.0.0 is released ([#104](https://github.com/Zilvereyes/wow-addon-sdk/issues/104)), public exports can still change with a reviewed proposal. API changes require reviewed declaration snapshots in `api/baselines`, reviewed reports in `packages/*/etc/*.api.md` and migration notes. The [public surface inventory](PUBLIC-SURFACE.md) records each export's purpose.
+
+## Rules for public exports
+
+From 1.0.0, these rules apply to `@public` exports. `@beta` exports are not covered.
+
+| Change | Version |
+| --- | --- |
+| A new diagnostic code | minor |
+| A diagnostic code removed, or its meaning or severity changed | major |
+| A new member of a union that callers supply, such as `WoWClient` | minor |
+| A new member of a union that the SDK returns, such as `GlobalKind`, a status or a reason | minor, listed under **New union members** in the changelog |
+| More or fewer facts for the same input because a rule follows new client evidence | minor, with a migration note |
+| A fix that makes results match the documented rules | patch |
+| A public export removed or renamed, or a type made narrower for callers | major |
+
+Unions stay closed: the SDK does not widen them to `string`. Code that switches over a union the SDK returns must have a default branch for values it does not know. It should report them as unsupported and treat unknown availability as not active. `Diagnostic.code` is already a string.
 
 ## 0.3.5 — Architectural Freeze
 

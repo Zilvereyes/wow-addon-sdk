@@ -17,10 +17,10 @@ import { WoWClient } from '@wow-addon/addon-metadata';
 import { WoWClientFamily } from '@wow-addon/addon-metadata';
 import { WoWGameMode } from '@wow-addon/addon-metadata';
 
-// @beta
+// @public
 export function buildTocGlobalRegistry(addons: readonly AddOnMetadata[]): GlobalRegistry;
 
-// @beta
+// @public
 export interface ConditionEvaluationIssue {
     // (undocumented)
     readonly code: 'CONDEVAL0001' | 'CONDEVAL0002' | 'CONDEVAL0003' | 'CONDEVAL0004' | 'CONDEVAL0005' | 'CONDEVAL0006';
@@ -30,7 +30,7 @@ export interface ConditionEvaluationIssue {
     readonly sources: readonly SourceReference[];
 }
 
-// @beta
+// @public
 export interface ConditionEvaluationPolicy {
     // (undocumented)
     readonly id: string;
@@ -42,7 +42,7 @@ export interface ConditionEvaluationPolicy {
     readonly schemaVersion: 1;
 }
 
-// @beta
+// @public
 export interface ConditionEvaluationResult {
     // (undocumented)
     readonly availability: ResolvedAvailability;
@@ -52,7 +52,7 @@ export interface ConditionEvaluationResult {
     readonly reason: 'unconditional' | 'conditions-satisfied' | 'condition-mismatch' | 'missing-provenance' | 'unknown' | 'invalid-input';
 }
 
-// @beta
+// @public
 export interface ConditionEvaluationRule {
     // (undocumented)
     readonly field: 'gameType' | 'textLocale' | 'gameMode';
@@ -66,10 +66,10 @@ export interface ConditionEvaluationRule {
     readonly valueComparison: 'exact' | 'ascii-insensitive';
 }
 
-// @beta
+// @public
 export function evaluateGlobalConditions(declaration: GlobalDeclaration, environment: ClientEnvironment, policy: ConditionEvaluationPolicy): ConditionEvaluationResult;
 
-// @beta
+// @public
 export interface GlobalResolutionInput extends AddOnIdentity {
     // (undocumented)
     readonly addonBaseName: string;
@@ -81,7 +81,7 @@ export interface GlobalResolutionInput extends AddOnIdentity {
     readonly selectionPolicy: TocSelectionPolicy;
 }
 
-// @beta
+// @public
 export interface GlobalResolutionIssue {
     // (undocumented)
     readonly code: 'RESOLVE0001' | 'RESOLVE0002' | 'RESOLVE0003';
@@ -93,7 +93,7 @@ export interface GlobalResolutionIssue {
     readonly sources: readonly SourceReference[];
 }
 
-// @beta
+// @public
 export interface ProviderDeclarationSet {
     // (undocumented)
     readonly declarations: readonly GlobalDeclaration[];
@@ -103,7 +103,7 @@ export interface ProviderDeclarationSet {
     readonly tocVariantId: string;
 }
 
-// @beta
+// @public
 export interface ResolvedGlobalDeclaration {
     // (undocumented)
     readonly declaration: GlobalDeclaration;
@@ -119,7 +119,7 @@ export interface ResolvedGlobalDeclaration {
     readonly tocVariantId: string;
 }
 
-// @beta
+// @public
 export interface ResolvedGlobalRegistry {
     // (undocumented)
     readonly activeGlobals: readonly string[];
@@ -143,13 +143,13 @@ export interface ResolvedGlobalRegistry {
     readonly schemaVersion: 1;
 }
 
-// @beta
+// @public
 export function resolveGlobalRegistry(environment: ClientEnvironment, addons: readonly GlobalResolutionInput[], conditionPolicy: ConditionEvaluationPolicy): ResolvedGlobalRegistry;
 
-// @beta
+// @public
 export function selectTocVariant(environment: ClientEnvironment, logicalAddonId: string, addonBaseName: string, candidates: readonly TocSelectionCandidate[], policy: TocSelectionPolicy): TocSelectionResult;
 
-// @beta
+// @public
 export interface TocSelectionCandidate {
     // (undocumented)
     readonly identity: TocVariantIdentity;
@@ -157,7 +157,7 @@ export interface TocSelectionCandidate {
     readonly metadata: AddOnMetadata;
 }
 
-// @beta
+// @public
 export interface TocSelectionIssue {
     // (undocumented)
     readonly code: 'TOCSEL0001' | 'TOCSEL0002' | 'TOCSEL0003' | 'TOCSEL0004';
@@ -167,7 +167,7 @@ export interface TocSelectionIssue {
     readonly sources: readonly SourceReference[];
 }
 
-// @beta
+// @public
 export interface TocSelectionPolicy {
     // (undocumented)
     readonly client: WoWClient;
@@ -185,7 +185,7 @@ export interface TocSelectionPolicy {
     readonly suffixPrecedence: readonly (string | null)[];
 }
 
-// @beta
+// @public
 export interface TocSelectionResult {
     // (undocumented)
     readonly issues: readonly TocSelectionIssue[];
@@ -195,7 +195,7 @@ export interface TocSelectionResult {
     readonly status: 'selected' | 'no-match' | 'unresolved' | 'ambiguous' | 'invalid';
 }
 
-// @beta
+// @public
 export function toGlobalDeclarations(addons: readonly AddOnMetadata[]): GlobalDeclaration[];
 
 // (No @packageDocumentation comment for this package)

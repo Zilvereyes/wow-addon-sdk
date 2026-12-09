@@ -1,31 +1,31 @@
 import type { Diagnostic, SourceReference } from '@wow-addon/diagnostics';
 /**
- * @beta
+ * @public
  */
 export type ActivationState = 'unconditional' | 'conditional' | 'unknown';
 /**
  * Derived availability only; static declarations retain ActivationState.
  *
- * @beta
+ * @public
  */
 export type ResolvedAvailability = 'active' | 'inactive' | 'unknown';
 /**
  * `game-api` marks a name that the game provides, such as one read by
  * `@wow-addon/game-api-names`.
  *
- * @beta
+ * @public
  */
 export type GlobalKind = 'saved-variable' | 'frame' | 'lua-global' | 'game-api';
 /**
- * @beta
+ * @public
  */
 export type GlobalScope = 'account' | 'character';
 /**
  * Opaque condition provenance supplied by an adapter/provider. The registry
  * retains these fields without interpreting grammar, validity or truth.
- * Readonly is shallow; SourceReference retains its existing mutable shape.
+ * SourceReference and its positions are readonly too (issue #103).
  *
- * @beta
+ * @public
  */
 export interface ConditionDescriptor {
     readonly providerId: string;
@@ -37,48 +37,48 @@ export interface ConditionDescriptor {
 /**
  * Provider-neutral global symbol; origin-specific metadata belongs to the adapter, not the registry.
  *
- * @beta
+ * @public
  */
 export interface GlobalDeclaration {
-    name: string;
-    addonId: string;
-    kind: GlobalKind;
-    scope?: GlobalScope;
-    activationState: ActivationState;
-    source: SourceReference;
+    readonly name: string;
+    readonly addonId: string;
+    readonly kind: GlobalKind;
+    readonly scope?: GlobalScope;
+    readonly activationState: ActivationState;
+    readonly source: SourceReference;
     /** Missing/empty provenance never overrides activationState or implies truth. */
     readonly conditions?: readonly ConditionDescriptor[];
 }
 /**
- * @beta
+ * @public
  */
 export interface GlobalRegistryEntry {
-    name: string;
-    declarations: GlobalDeclaration[];
+    readonly name: string;
+    readonly declarations: readonly GlobalDeclaration[];
 }
 /**
- * @beta
+ * @public
  */
 export interface GlobalRegistry {
-    entries: GlobalRegistryEntry[];
-    diagnostics: Diagnostic[];
+    readonly entries: readonly GlobalRegistryEntry[];
+    readonly diagnostics: readonly Diagnostic[];
 }
 /**
- * @beta
+ * @public
  */
 export interface ListGlobalsOptions {
-    includeConditional?: boolean;
-    includeUnknown?: boolean;
+    readonly includeConditional?: boolean;
+    readonly includeUnknown?: boolean;
 }
 /**
  * Preserve first-seen order and all provenance; warn on incompatible scopes within one addon.
  *
- * @beta
+ * @public
  */
 export declare function buildGlobalRegistry(declarations: readonly GlobalDeclaration[]): GlobalRegistry;
 /**
  * Only unconditionally available symbols are returned unless explicitly requested.
  *
- * @beta
+ * @public
  */
 export declare function listGlobals(registry: GlobalRegistry, options?: ListGlobalsOptions): string[];

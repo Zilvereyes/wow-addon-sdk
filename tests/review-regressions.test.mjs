@@ -265,9 +265,9 @@ function auditApiSnapshots(mutate = () => {}) {
         ['XmlElementSelector', 'XmlAnalysisPolicy', 'XmlAnalysisOptions', 'XmlFrameCandidate',
           'XmlFileReference', 'XmlInlineScript', 'XmlAnalysisResult', 'XmlMappedSourcePart',
           'XmlSourceMapping', 'XmlSourceMappingResult', 'XmlTemplate', 'XmlTemplateChild']
-          .map(name => `/** @beta */\nexport interface ${name} {}`).join('\n') +
-          '\n/** @beta */\nexport declare function analyzeXml(): unknown;\n' +
-          '\n/** @beta */\nexport declare function mapXmlValueRanges(): unknown;\n' :
+          .map(name => `/** @public */\nexport interface ${name} {}`).join('\n') +
+          '\n/** @public */\nexport declare function analyzeXml(): unknown;\n' +
+          '\n/** @public */\nexport declare function mapXmlValueRanges(): unknown;\n' :
         fs.readFileSync(path.join('api/baselines', `${name}.d.ts`), 'utf8');
       fs.mkdirSync(path.join(root, 'packages', name, 'dist'), { recursive: true });
       fs.writeFileSync(path.join(root, 'packages', name, 'dist/index.d.ts'), declarations);
@@ -278,13 +278,14 @@ function auditApiSnapshots(mutate = () => {}) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 
-test('API gate preserves 96 beta exports and the provider runtime/type split even if copied baselines are changed too', () => {
+test('API gate preserves 80 public and 16 beta exports and the runtime/type split even if copied baselines are changed too', () => {
   const valid = auditApiSnapshots();
   assert.equal(valid.status, 0, valid.stderr);
-  assert.match(valid.stdout, /96 beta exports \(21 runtime, 75 type-only\)/);
+  assert.match(valid.stdout, /96 exports: 80 public, 16 beta \(21 runtime, 75 type-only\)/);
   for (const alter of [
-    declarations => declarations.replace('@beta', '@public'),
-    declarations => declarations + '/** @beta */\nexport interface UnreviewedProviderExport {}\n',
+    declarations => declarations.replace('@public', '@beta'),
+    declarations => declarations.replace('@public', '@public @beta'),
+    declarations => declarations + '/** @public */\nexport interface UnreviewedProviderExport {}\n',
     declarations => declarations.replace('export declare function analyzeXml(): unknown;', 'export interface analyzeXml {}'),
   ]) {
     const result = auditApiSnapshots(root => {
@@ -294,7 +295,7 @@ test('API gate preserves 96 beta exports and the provider runtime/type split eve
       }
     });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /public API surface for xml-analysis must retain 14 beta exports \(2 runtime\)/);
+    assert.match(result.stderr, /public API surface for xml-analysis must retain 14 public exports \(2 runtime\)/);
   }
   const missing = auditApiSnapshots(root => fs.unlinkSync(path.join(root, 'api/baselines/xml-analysis.d.ts')));
   assert.notEqual(missing.status, 0);
@@ -308,7 +309,16 @@ test('API gate preserves 96 beta exports and the provider runtime/type split eve
     }
   });
   assert.notEqual(missingContext.status, 0);
-  assert.match(missingContext.stderr, /public API surface for lua-analysis must retain 5 beta exports \(1 runtime\)/);
+  assert.match(missingContext.stderr, /public API surface for lua-analysis must retain 5 public exports \(1 runtime\)/);
+  // A package that stays in beta must not become public by accident.
+  const promoted = auditApiSnapshots(root => {
+    for (const file of ['packages/game-api-names/dist/index.d.ts', 'api/baselines/game-api-names.d.ts']) {
+      const filename = path.join(root, file);
+      fs.writeFileSync(filename, fs.readFileSync(filename, 'utf8').replace('@beta', '@public'));
+    }
+  });
+  assert.notEqual(promoted.status, 0);
+  assert.match(promoted.stderr, /public API surface for game-api-names must retain 6 beta exports \(3 runtime\)/);
 });
 
 test('public export gate verifies complete XML notices, exact lock artifacts and executable backend bytes', () => {

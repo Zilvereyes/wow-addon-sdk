@@ -3,12 +3,12 @@ import type { XmlElement, XmlName, XmlText, XmlValue, XmlParseResult } from '@wo
 import type { Diagnostic, SourceRange, SourceReference } from '@wow-addon/diagnostics';
 import type { ConditionDescriptor, GlobalDeclaration } from '@wow-addon/global-registry';
 
-/** Exact expanded-name selector; null denotes no namespace. @beta */
+/** Exact expanded-name selector; null denotes no namespace. @public */
 export interface XmlElementSelector {
   readonly namespaceUri: string | null;
   readonly localName: string;
 }
-/** Explicit, disjoint caller vocabulary; no game schema or default widget list. @beta */
+/** Explicit, disjoint caller vocabulary; no game schema or default widget list. @public */
 export interface XmlAnalysisPolicy {
   readonly roots: readonly XmlElementSelector[];
   readonly frameElements: readonly XmlElementSelector[];
@@ -22,7 +22,7 @@ export interface XmlAnalysisPolicy {
  * `name` is the text after a leading `$parent` when `parentRelative` is true,
  * and the whole name otherwise. It is null when the name cannot be resolved.
  * `parent` is the index of the nearest named child above this one, or null
- * for the inheriting frame itself. @beta
+ * for the inheriting frame itself. @public
  */
 export interface XmlTemplateChild {
   readonly name: string | null;
@@ -30,13 +30,13 @@ export interface XmlTemplateChild {
   readonly parent: number | null;
   readonly source: SourceReference;
 }
-/** A template (`virtual="true"`), with the children of the templates it inherits included. @beta */
+/** A template (`virtual="true"`), with the children of the templates it inherits included. @public */
 export interface XmlTemplate {
   readonly name: string;
   readonly children: readonly XmlTemplateChild[];
   readonly source: SourceReference;
 }
-/** Caller-owned inventory identity and inherited restrictions, copied per call. @beta */
+/** Caller-owned inventory identity and inherited restrictions, copied per call. @public */
 export interface XmlAnalysisOptions {
   readonly addonId: string;
   readonly policy: XmlAnalysisPolicy;
@@ -44,7 +44,7 @@ export interface XmlAnalysisOptions {
   /** Templates from files that were loaded earlier, in load order, such as an earlier result's `templates`. */
   readonly templates?: readonly XmlTemplate[];
 }
-/** Unresolved frame/template fact; an optional declaration always has unknown activation. @beta */
+/** Unresolved frame/template fact; an optional declaration always has unknown activation. @public */
 export interface XmlFrameCandidate {
   readonly elementIndex: number;
   readonly name: XmlValue | null;
@@ -53,21 +53,21 @@ export interface XmlFrameCandidate {
   readonly source: SourceReference;
   readonly declarationIndex: number | null;
 }
-/** An unresolved source-bearing target. No path resolution or file access occurs. @beta */
+/** An unresolved source-bearing target. No path resolution or file access occurs. @public */
 export interface XmlFileReference {
   readonly elementIndex: number;
   readonly kind: 'include' | 'script';
   readonly target: XmlValue;
   readonly source: SourceReference;
 }
-/** Decoded direct-child body, with disjoint original maps; not a Lua parse verdict. @beta */
+/** Decoded direct-child body, with disjoint original maps; not a Lua parse verdict. @public */
 export interface XmlInlineScript {
   readonly elementIndex: number;
   readonly kind: 'chunk' | 'handler';
   readonly body: XmlValue;
   readonly source: SourceReference;
 }
-/** Complete means extraction under caller policy, never runtime loading/reachability. @beta */
+/** Complete means extraction under caller policy, never runtime loading/reachability. @public */
 export interface XmlAnalysisResult {
   readonly schemaVersion: 1;
   readonly complete: boolean;
@@ -153,7 +153,7 @@ function copySource(source: SourceReference): SourceReference {
  * templates, so callers keep their previous list. A file whose root is not
  * in `policy.roots` passes the input templates on unchanged.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
- * @beta
+ * @public
  */
 export function analyzeXml(content: string, sourcePath: string, options: XmlAnalysisOptions): XmlAnalysisResult {
   const file = typeof sourcePath === 'string' ? sourcePath : '';
@@ -587,18 +587,18 @@ export function analyzeXml(content: string, sourcePath: string, options: XmlAnal
   } catch (error) { return failed(error instanceof Failure && error.code === 'XUI0003' ? 'XUI0003' : 'XUI0002'); }
 }
 
-/** One ordered original contribution to a decoded range; points may be anchors. @beta */
+/** One ordered original contribution to a decoded range; points may be anchors. @public */
 export interface XmlMappedSourcePart {
   readonly decodedRange: SourceRange;
   readonly kind: 'literal' | 'entity' | 'normalized' | 'anchor';
   readonly source: SourceReference;
 }
-/** One query occurrence with disjoint source parts retained in original order. @beta */
+/** One query occurrence with disjoint source parts retained in original order. @public */
 export interface XmlSourceMapping {
   readonly decodedRange: SourceRange;
   readonly parts: readonly XmlMappedSourcePart[];
 }
-/** Batch-atomic owned source mappings, independent from Lua or loader semantics. @beta */
+/** Batch-atomic owned source mappings, independent from Lua or loader semantics. @public */
 export interface XmlSourceMappingResult {
   readonly schemaVersion: 1;
   readonly complete: boolean;
@@ -618,7 +618,7 @@ export interface XmlSourceMappingResult {
  * 1 Mi consumed and emitted units, and arrays to 50,000 cells. Combined output
  * mappings/parts are limited to 50,000 records before allocation. Every failure
  * returns no mappings. Native getters remain caller code, not sandboxed input.
- * @beta
+ * @public
  */
 export function mapXmlValueRanges(
   content: string, sourcePath: string, value: XmlValue, ranges: readonly SourceRange[],

@@ -7,66 +7,66 @@
 import type { Diagnostic } from '@wow-addon/diagnostics';
 import type { SourceReference } from '@wow-addon/diagnostics';
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface AddOnFileReference {
     // (undocumented)
-    conditions: InlineCondition[];
+    readonly conditions: readonly InlineCondition[];
     // (undocumented)
-    path: string;
+    readonly path: string;
     // (undocumented)
-    source: SourceReference;
+    readonly source: SourceReference;
 }
 
-// @beta
+// @public
 export interface AddOnIdentity {
     // (undocumented)
     readonly logicalAddonId: string;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface AddOnMetadata {
-    client: WoWClient;
+    readonly client: WoWClient;
     // (undocumented)
-    clientFamily: WoWClientFamily;
-    customMetadata: Record<string, string[]>;
+    readonly clientFamily: WoWClientFamily;
+    readonly customMetadata: Readonly<Record<string, readonly string[]>>;
     // (undocumented)
-    dependencies: string[];
-    directives: MetadataDirective[];
+    readonly dependencies: readonly string[];
+    readonly directives: readonly MetadataDirective[];
     // (undocumented)
-    embeddedLibraries: string[];
+    readonly embeddedLibraries: readonly string[];
     // (undocumented)
-    fileEntries: AddOnFileReference[];
+    readonly fileEntries: readonly AddOnFileReference[];
     // (undocumented)
-    files: string[];
+    readonly files: readonly string[];
     // (undocumented)
-    gameMode: WoWGameMode;
-    interface?: string;
+    readonly gameMode: WoWGameMode;
+    readonly interface?: string;
     // (undocumented)
-    interfaceVersions: string[];
+    readonly interfaceVersions: readonly string[];
     // (undocumented)
-    name: string;
+    readonly name: string;
     // (undocumented)
-    optionalDependencies: string[];
+    readonly optionalDependencies: readonly string[];
     // (undocumented)
-    savedVariableDeclarations: SavedVariableDeclaration[];
+    readonly savedVariableDeclarations: readonly SavedVariableDeclaration[];
     // (undocumented)
-    savedVariables: string[];
+    readonly savedVariables: readonly string[];
     // (undocumented)
-    savedVariablesPerCharacter: string[];
+    readonly savedVariablesPerCharacter: readonly string[];
     // (undocumented)
-    schemaVersion: typeof METADATA_SCHEMA_VERSION;
+    readonly schemaVersion: typeof METADATA_SCHEMA_VERSION;
     // (undocumented)
-    sourceReferences: SourceReference[];
+    readonly sourceReferences: readonly SourceReference[];
     // (undocumented)
-    tocPath: string;
+    readonly tocPath: string;
     // (undocumented)
-    tocSuffix: string | null;
+    readonly tocSuffix: string | null;
 }
 
-// @beta
+// @public
 export const CLIENT_ENVIRONMENT_SCHEMA_VERSION: 1;
 
-// @beta
+// @public
 export interface ClientEnvironment {
     // (undocumented)
     readonly client: WoWClient;
@@ -82,78 +82,78 @@ export interface ClientEnvironment {
     readonly textLocale?: string;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface InlineCondition {
-    name: string;
+    readonly name: string;
     // (undocumented)
-    raw: string;
+    readonly raw: string;
     // (undocumented)
-    source: SourceReference;
+    readonly source: SourceReference;
     // (undocumented)
-    values: string[];
+    readonly values: readonly string[];
 }
 
-// @beta
+// @public
 export const METADATA_SCHEMA_VERSION: 2;
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface MetadataDirective {
     // (undocumented)
-    conditions: InlineCondition[];
+    readonly conditions: readonly InlineCondition[];
     // (undocumented)
-    name: string;
+    readonly name: string;
     // (undocumented)
-    normalizedName: string;
+    readonly normalizedName: string;
     // (undocumented)
-    rawValue: string;
+    readonly rawValue: string;
     // (undocumented)
-    source: SourceReference;
+    readonly source: SourceReference;
     // (undocumented)
-    value: string;
+    readonly value: string;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface SavedVariableDeclaration {
     // (undocumented)
-    conditions: InlineCondition[];
+    readonly conditions: readonly InlineCondition[];
     // (undocumented)
-    name: string;
+    readonly name: string;
     // (undocumented)
-    scope: SavedVariableScope;
+    readonly scope: SavedVariableScope;
     // (undocumented)
-    source: SourceReference;
+    readonly source: SourceReference;
     // (undocumented)
-    validIdentifier: boolean;
+    readonly validIdentifier: boolean;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export type SavedVariableScope = 'account' | 'character';
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface TocEntry {
     // (undocumented)
-    directive?: MetadataDirective;
+    readonly directive?: MetadataDirective;
     // (undocumented)
-    fileEntry?: AddOnFileReference;
+    readonly fileEntry?: AddOnFileReference;
     // (undocumented)
-    kind: 'blank' | 'comment' | 'directive' | 'file' | 'invalid';
+    readonly kind: 'blank' | 'comment' | 'directive' | 'file' | 'invalid';
     // (undocumented)
-    raw: string;
+    readonly raw: string;
     // (undocumented)
-    source: SourceReference;
+    readonly source: SourceReference;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface TocParseResult {
     // (undocumented)
-    diagnostics: Diagnostic[];
+    readonly diagnostics: readonly Diagnostic[];
     // (undocumented)
-    entries: TocEntry[];
+    readonly entries: readonly TocEntry[];
     // (undocumented)
-    metadata: AddOnMetadata;
+    readonly metadata: AddOnMetadata;
 }
 
-// @beta
+// @public
 export interface TocVariantIdentity extends AddOnIdentity {
     // (undocumented)
     readonly source: SourceReference;
@@ -165,7 +165,7 @@ export interface TocVariantIdentity extends AddOnIdentity {
     readonly tocVariantId: string;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export enum WoWClient {
     // (undocumented)
     BurningCrusadeClassic = "tbc-classic",
@@ -183,10 +183,10 @@ export enum WoWClient {
     WrathClassic = "wrath-classic"
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export type WoWClientFamily = 'unknown' | 'classic' | 'mainline';
 
-// @beta
+// @public
 export enum WoWGameMode {
     // (undocumented)
     Hardcore = "hardcore",

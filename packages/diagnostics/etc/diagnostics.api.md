@@ -4,45 +4,45 @@
 
 ```ts
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface Diagnostic {
     // (undocumented)
-    code: string;
+    readonly code: string;
     // (undocumented)
-    message: string;
+    readonly message: string;
     // (undocumented)
-    related?: SourceReference[];
+    readonly related?: readonly SourceReference[];
     // (undocumented)
-    severity: DiagnosticSeverity;
+    readonly severity: DiagnosticSeverity;
     // (undocumented)
-    source: SourceReference;
+    readonly source: SourceReference;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export type DiagnosticSeverity = 'error' | 'warning' | 'info';
 
-// @beta
+// @public
 export interface SourcePosition {
     // (undocumented)
-    column: number;
+    readonly column: number;
     // (undocumented)
-    line: number;
+    readonly line: number;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface SourceRange {
     // (undocumented)
-    end: SourcePosition;
+    readonly end: SourcePosition;
     // (undocumented)
-    start: SourcePosition;
+    readonly start: SourcePosition;
 }
 
-// @beta (undocumented)
+// @public (undocumented)
 export interface SourceReference {
     // (undocumented)
-    file: string;
+    readonly file: string;
     // (undocumented)
-    range: SourceRange;
+    readonly range: SourceRange;
 }
 
 // (No @packageDocumentation comment for this package)

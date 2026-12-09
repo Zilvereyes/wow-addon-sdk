@@ -4,6 +4,16 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### New union members
+
+- `GlobalKind` (`@wow-addon/global-registry`): `game-api`, for names that the game provides (issue #85). Code that switches over every kind needs a case or a default branch.
+
+### Public exports and readonly fields (issue #103)
+
+- The 80 exports of diagnostics, addon-metadata, toc-parser, global-registry, toc-metadata-adapter, lua-analysis, xml-parser and xml-analysis are now `@public`. The 16 exports of file-references, luals-globals and game-api-names stay `@beta`.
+- Every field in diagnostics, addon-metadata, toc-parser and global-registry is now `readonly`, and their lists are `readonly` arrays. Results and behavior do not change, but code that writes to a result no longer compiles. See the [migration note](docs/MIGRATION-READONLY.md).
+- The [API policy](docs/API-POLICY.md#rules-for-public-exports) states which version a new diagnostic code, a new union member or a change in results needs. From now on, new members of unions that the SDK returns are listed under a **New union members** heading.
+
 ### Names that the game provides (issue #85 A–D; new package `@wow-addon/game-api-names`)
 
 - Add `parseGameApiDump`, `readGameApiNames` and `toGameApiDeclarations`, with the types `GameApiNames`, `GameApiName` and `GameApiValueType`. They read the names that the game provides, as collected in the user's own game, and give them to the global registry.

@@ -24,6 +24,8 @@ The new package `@wow-addon/luals-globals` writes the global names of AddOns in 
 
 The new package `@wow-addon/game-api-names` reads the names that the game provides, collected by a dump AddOn in the user's own game ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). It adds the global kind `game-api`. It is not in a release yet.
 
+The exports of the eight packages in the 0.8.0 release are now `@public`, and the fields of their oldest four packages are `readonly` ([#103](https://github.com/Zilvereyes/wow-addon-sdk/issues/103)). The other three packages stay `@beta`. This prepares 1.0.0 ([#104](https://github.com/Zilvereyes/wow-addon-sdk/issues/104)); see the [migration note](MIGRATION-READONLY.md).
+
 PR #30 implements private tooling for traversal from the selected TOC, supervised parsing of referenced Lua and XML, and resolution with original source positions. The first full runs did not finish within the operation limit. Later runs did, and a full run was [accepted with known deviations](STAGE-7-ACCEPTANCE.md) on 2026-12-07. See the [implementation plan](IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) and [corpus evidence](REVIEW-SELECTED-SOURCE-CORPUS.md).
 
 See also the [v0.1 → v0.2 migration guide](MIGRATION-v0.1-to-v0.2.md).
