@@ -18,13 +18,7 @@ v0.7.0 implements approved inline Lua A–E with explicit chunk and function-bod
 
 v0.8.0 is the first version with package files, as a GitHub pre-release. It changes some TOC, Lua and XML results but no types or exports. See the [migration guide](MIGRATION-v0.7-to-v0.8.md).
 
-After v0.8.0, the new package `@wow-addon/file-references` finds missing files and wrong upper/lower case in paths ([#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83)). It is not in a release yet.
-
-The new package `@wow-addon/luals-globals` writes the global names of AddOns in a file for Lua Language Server ([#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84)). It is not in a release yet either.
-
-The new package `@wow-addon/game-api-names` reads the names that the game provides, collected by a dump AddOn in the user's own game ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). It adds the global kind `game-api`. It is not in a release yet.
-
-The exports of the eight packages in the 0.8.0 release are now `@public`, and the fields of their oldest four packages are `readonly` ([#103](https://github.com/Zilvereyes/wow-addon-sdk/issues/103)). The other three packages stay `@beta`. This prepares 1.0.0 ([#104](https://github.com/Zilvereyes/wow-addon-sdk/issues/104)); see the [migration note](MIGRATION-READONLY.md).
+v1.0.0 is the first stable version. The 80 exports of the eight packages from v0.8.0 are `@public`, and the fields of the oldest four are `readonly` ([#103](https://github.com/Zilvereyes/wow-addon-sdk/issues/103)). Three new packages are included as `@beta`: `file-references` finds missing files and wrong upper/lower case in paths ([#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83)), `luals-globals` writes the global names of AddOns in a file for Lua Language Server ([#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84)), and `game-api-names` reads the names that the game provides, collected by a dump AddOn in the user's own game ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). XML analysis also works out `$parent` names and the children of templates ([#79](https://github.com/Zilvereyes/wow-addon-sdk/issues/79)). See the [migration guide](MIGRATION-v0.8-to-v1.0.md).
 
 PR #30 implements private tooling for traversal from the selected TOC, supervised parsing of referenced Lua and XML, and resolution with original source positions. The first full runs did not finish within the operation limit. Later runs did, and a full run was [accepted with known deviations](STAGE-7-ACCEPTANCE.md) on 2026-12-07. See the [implementation plan](IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) and [corpus evidence](REVIEW-SELECTED-SOURCE-CORPUS.md).
 
@@ -57,7 +51,7 @@ Those capabilities belong to separately versioned future adapters and analysis p
 
 ## Roadmap
 
-The versions up to `0.8.0` are finished. Versions `0.3.0` to `0.7.0` exist only as source code.
+The versions up to `1.0.0` are finished. Versions `0.3.0` to `0.7.0` exist only as source code.
 
 | Version | Content |
 | --- | --- |
@@ -70,14 +64,15 @@ The versions up to `0.8.0` are finished. Versions `0.3.0` to `0.7.0` exist only 
 | `0.6.0` | Approved explicit-policy XML fact provider and mapped inline bodies |
 | `0.7.0` | Explicit inline Lua contexts, disjoint source mapping and opt-in corpus composition |
 | `0.8.0` | Literal names in `_G`, TOC headings as comments, reports of skipped XML handlers and undeclared `xsi`. Private tooling for the selected-source reference graph, [accepted with known deviations](STAGE-7-ACCEPTANCE.md). |
+| `1.0.0` | **Consumer API Stability**: eight `@public` packages with `readonly` fields and rules for new versions. Three new `@beta` packages for file references, Lua Language Server globals and game API names. `$parent` names and XML templates. |
 
 The remaining work is in GitHub issues. [#89](https://github.com/Zilvereyes/wow-addon-sdk/issues/89) gives an overview and a suggested order.
 
 | Open work | Issue |
 | --- | --- |
-| `1.0.0`: **Consumer API Stability**, SemVer guarantees | [#87](https://github.com/Zilvereyes/wow-addon-sdk/issues/87) |
+| Check with the VS Code extension and the GitHub release of `1.0.0` | [#104](https://github.com/Zilvereyes/wow-addon-sdk/issues/104) |
 
-Publishing on npm is [postponed](https://github.com/Zilvereyes/wow-addon-sdk/issues/86#issuecomment-7532774868) until someone needs it or `1.0.0` is closer.
+Publishing on npm is [postponed](https://github.com/Zilvereyes/wow-addon-sdk/issues/86#issuecomment-7532774868) until someone needs it.
 
 The following is not planned, because no concrete need has been described. A new issue can be opened if one appears.
 

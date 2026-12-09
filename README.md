@@ -8,7 +8,7 @@
 
 It is a set of building blocks for programmers, written in TypeScript. It is not an AddOn, and you do not install it in the game.
 
-> **Status:** early preview, version 0.8.0. It works, but its functions may still change before version 1.0. It is not published on npm, so you download it from GitHub.
+> **Status:** version 1.0.0. The functions of eight packages are stable: they change only as the [API policy](docs/API-POLICY.md#rules-for-public-exports) allows. `file-references`, `luals-globals` and `game-api-names` are still in beta and may change. It is not published on npm, so you download it from GitHub.
 
 **On this page:** [What is it?](#what-is-it) · [Is it for me?](#is-it-for-me) · [Try it](#try-it-in-5-minutes) · [Check your own AddOn](#check-your-own-addon) · [Use it in code](#use-it-in-your-own-code) · [What it does not do](#what-it-does-not-do) · [Problems](#common-problems) · [Word list](#word-list)
 
@@ -199,7 +199,7 @@ MyAddon/Frame.xml:1 error XML0002: Invalid XML syntax or namespace constraints.
 
 `checkFileReferences` looks in a folder and tells you which of the listed files are missing, cannot be opened, or are written with different upper and lower case. Windows ignores such a difference, but other systems may not.
 
-This function is newer than version 0.8.0, so for now it works only in the SDK folder, not with the files from the release.
+This package is still in beta, so its functions may change in a minor version.
 
 ```javascript
 import { readFile } from 'node:fs/promises';
@@ -267,7 +267,7 @@ To use it for your own AddOn, name your AddOn first, then the AddOns it depends 
 node examples/luals-globals/create.mjs "C:\Path\To\MyAddon" "C:\Path\To\OtherAddon" --out "C:\Path\To\MyAddon\Generated\AddOnGlobals.lua"
 ```
 
-The script reads only the files listed in each `.toc` file. Names that apply only to some game versions are left out. Frame names that start with `$parent` are worked out by the rules seen in the game. Templates are passed on in load order, with each AddOn's dependencies first. This function is also newer than version 0.8.0.
+The script reads only the files listed in each `.toc` file. Names that apply only to some game versions are left out. Frame names that start with `$parent` are worked out by the rules seen in the game. Templates are passed on in load order, with each AddOn's dependencies first. This package is also still in beta.
 
 ### Names that the game provides
 
@@ -281,13 +281,13 @@ The SDK does not include a list of the game's own functions, such as `CreateFram
 node examples/game-api-names/convert.mjs "C:\Path\To\WTF\Account\MyAccount\SavedVariables\SDKGameApiDump.lua" --out game-api.json
 ```
 
-`readGameApiNames` reads the JSON file again, and `toGameApiDeclarations` gives the names to the global registry with the kind `game-api`. Each name records the game version and build it came from. The file describes only that build, so collect it again after a patch. Keep the file to yourself. Read more in [the example's guide](examples/game-api-names/README.md). This package is also newer than version 0.8.0.
+`readGameApiNames` reads the JSON file again, and `toGameApiDeclarations` gives the names to the global registry with the kind `game-api`. Each name records the game version and build it came from. The file describes only that build, so collect it again after a patch. Keep the file to yourself. Read more in [the example's guide](examples/game-api-names/README.md). This package is also still in beta.
 
 ### Install it in your own project
 
 The packages are not on npm, so you install them from files:
 
-1. Open the [v0.8.0 release](https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.8.0) and download all eight `.tgz` files.
+1. Open the [v1.0.0 release](https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v1.0.0) and download all eleven `.tgz` files.
 2. Put them in a folder named `sdk-packages` inside your project, next to your `package.json`. Keep the folder, because npm uses the files again later.
 3. Open a terminal in your project and install them all at once. They need each other, so one file alone does not work.
 
@@ -303,11 +303,11 @@ On macOS or Linux:
 npm install ./sdk-packages/*.tgz
 ```
 
-If you used an earlier version, read [what changed from 0.7 to 0.8](docs/MIGRATION-v0.7-to-v0.8.md).
+If you used an earlier version, read [what changed from 0.8 to 1.0](docs/MIGRATION-v0.8-to-v1.0.md).
 
 ### The packages
 
-The SDK is split into eleven packages, so a tool can use only what it needs. `file-references`, `luals-globals` and `game-api-names` are not in the 0.8.0 release.
+The SDK is split into eleven packages, so a tool can use only what it needs. `file-references`, `luals-globals` and `game-api-names` are still in beta.
 
 | Package | What it does | Main functions |
 | --- | --- | --- |
@@ -381,7 +381,7 @@ npm run check:packages
 | --- | --- |
 | [Contributing](CONTRIBUTING.md) | Rules for changes |
 | [Architecture](docs/ARCHITECTURE.md) | How the packages may depend on each other |
-| [API policy](docs/API-POLICY.md) | What may change before version 1.0 |
+| [API policy](docs/API-POLICY.md) | When a change needs a new version |
 | [Changelog](CHANGELOG.md) | What has changed |
 | [Version history and roadmap](docs/VERSION-HISTORY.md) | What each version added, with links to designs and migration guides |
 | [Editor integration](docs/EDITOR-CONSUMERS.md) | How the VS Code extension uses the SDK |

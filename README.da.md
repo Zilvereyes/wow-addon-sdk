@@ -8,7 +8,7 @@
 
 Det er et sæt byggeklodser til programmører, skrevet i TypeScript. Det er ikke selv en AddOn, og du skal ikke installere det i spillet.
 
-> **Status:** tidlig udgave, version 0.8.0. Den virker, men funktionerne kan stadig ændre sig før version 1.0. Den er ikke udgivet på npm, så du henter den fra GitHub.
+> **Status:** version 1.0.0. Funktionerne i otte pakker er stabile: de ændrer sig kun, som [API-politikken](docs/API-POLICY.md#rules-for-public-exports) tillader (på engelsk). `file-references`, `luals-globals` og `game-api-names` er stadig i beta og kan ændre sig. Den er ikke udgivet på npm, så du henter den fra GitHub.
 
 **På denne side:** [Hvad er det?](#hvad-er-det) · [Er det noget for mig?](#er-det-noget-for-mig) · [Prøv det](#prøv-det-på-5-minutter) · [Tjek din egen AddOn](#tjek-din-egen-addon) · [Brug det i kode](#brug-det-i-din-egen-kode) · [Hvad det ikke gør](#hvad-det-ikke-gør) · [Problemer](#almindelige-problemer) · [Ordliste](#ordliste)
 
@@ -199,7 +199,7 @@ De tre fejl er et manglende kolon, et lighedstegn for meget og et `<Frame>`, der
 
 `checkFileReferences` kigger i en mappe og fortæller, hvilke af de nævnte filer der mangler, ikke kan åbnes eller er skrevet med andre store og små bogstaver. Windows er ligeglad med den forskel, men det er andre systemer ikke altid.
 
-Funktionen er nyere end version 0.8.0. Indtil videre virker den derfor kun i SDK'ets mappe, ikke med filerne fra udgivelsen.
+Pakken er stadig i beta, så dens funktioner kan ændre sig i en mindre version.
 
 ```javascript
 import { readFile } from 'node:fs/promises';
@@ -267,7 +267,7 @@ Til din egen AddOn angiver du først din AddOn og derefter de AddOns, den afhæn
 node examples/luals-globals/create.mjs "C:\Path\To\MyAddon" "C:\Path\To\OtherAddon" --out "C:\Path\To\MyAddon\Generated\AddOnGlobals.lua"
 ```
 
-Scriptet læser kun de filer, der står i hver `.toc`-fil. Navne, der kun gælder for nogle spilversioner, bliver udeladt. Frame-navne, der begynder med `$parent`, regnes ud efter de regler, spillet bruger. Skabeloner sendes videre i indlæsningsrækkefølge, med hver AddOns afhængigheder først. Funktionen er også nyere end version 0.8.0.
+Scriptet læser kun de filer, der står i hver `.toc`-fil. Navne, der kun gælder for nogle spilversioner, bliver udeladt. Frame-navne, der begynder med `$parent`, regnes ud efter de regler, spillet bruger. Skabeloner sendes videre i indlæsningsrækkefølge, med hver AddOns afhængigheder først. Pakken er også stadig i beta.
 
 ### Navne, som spillet selv har
 
@@ -281,13 +281,13 @@ SDK'et har ingen liste over spillets egne funktioner, fx `CreateFrame`. Ingen af
 node examples/game-api-names/convert.mjs "C:\Path\To\WTF\Account\MyAccount\SavedVariables\SDKGameApiDump.lua" --out game-api.json
 ```
 
-`readGameApiNames` læser JSON-filen igen, og `toGameApiDeclarations` giver navnene til den globale registry med typen `game-api`. Hvert navn husker, hvilken spilversion og hvilket build det kom fra. Filen beskriver kun det build, så saml den igen efter en patch. Behold filen for dig selv. Læs mere i [eksemplets vejledning](examples/game-api-names/README.md) (på engelsk). Pakken er også nyere end version 0.8.0.
+`readGameApiNames` læser JSON-filen igen, og `toGameApiDeclarations` giver navnene til den globale registry med typen `game-api`. Hvert navn husker, hvilken spilversion og hvilket build det kom fra. Filen beskriver kun det build, så saml den igen efter en patch. Behold filen for dig selv. Læs mere i [eksemplets vejledning](examples/game-api-names/README.md) (på engelsk). Pakken er også stadig i beta.
 
 ### Installér det i dit eget projekt
 
 Pakkerne er ikke på npm, så du installerer dem fra filer:
 
-1. Åbn [udgivelsen v0.8.0](https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.8.0), og hent alle otte `.tgz`-filer.
+1. Åbn [udgivelsen v1.0.0](https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v1.0.0), og hent alle elleve `.tgz`-filer.
 2. Læg dem i en mappe med navnet `sdk-packages` i dit projekt, ved siden af din `package.json`. Behold mappen, for npm bruger filerne igen senere.
 3. Åbn en terminal i dit projekt, og installér dem alle på én gang. De har brug for hinanden, så én fil alene virker ikke.
 
@@ -303,11 +303,11 @@ På macOS eller Linux:
 npm install ./sdk-packages/*.tgz
 ```
 
-Har du brugt en tidligere version, så læs [hvad der er ændret fra 0.7 til 0.8](docs/MIGRATION-v0.7-to-v0.8.md) (på engelsk).
+Har du brugt en tidligere version, så læs [hvad der er ændret fra 0.8 til 1.0](docs/MIGRATION-v0.8-to-v1.0.md) (på engelsk).
 
 ### Pakkerne
 
-SDK'et er delt op i elleve pakker, så et værktøj kan nøjes med det, det har brug for. `file-references`, `luals-globals` og `game-api-names` er ikke med i udgivelsen 0.8.0.
+SDK'et er delt op i elleve pakker, så et værktøj kan nøjes med det, det har brug for. `file-references`, `luals-globals` og `game-api-names` er stadig i beta.
 
 | Pakke | Hvad den gør | Vigtigste funktioner |
 | --- | --- | --- |
@@ -383,7 +383,7 @@ Resten af dokumentationen er på engelsk:
 | --- | --- |
 | [Contributing](CONTRIBUTING.md) | Regler for ændringer |
 | [Architecture](docs/ARCHITECTURE.md) | Hvordan pakkerne må afhænge af hinanden |
-| [API policy](docs/API-POLICY.md) | Hvad der kan ændre sig før version 1.0 |
+| [API policy](docs/API-POLICY.md) | Hvornår en ændring kræver en ny version |
 | [Changelog](CHANGELOG.md) | Hvad der er ændret |
 | [Version history and roadmap](docs/VERSION-HISTORY.md) | Hvad hver version tilføjede, med links til design og opgraderingsvejledninger |
 | [Editor integration](docs/EDITOR-CONSUMERS.md) | Hvordan VS Code-udvidelsen bruger SDK'et |

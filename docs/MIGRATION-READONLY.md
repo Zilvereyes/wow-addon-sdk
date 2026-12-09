@@ -1,6 +1,6 @@
 # Migration: readonly fields and public exports
 
-This change is not released yet. It changes types only. Every function returns the same values as before.
+This change is part of version 1.0.0. It changes types only. Every function returns the same values as before.
 
 ## What changes
 

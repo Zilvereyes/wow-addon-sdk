@@ -11,7 +11,7 @@ There are 96 exports (21 runtime values or functions, 75 type-only). The plan ap
 
 The public packages are the eight in the 0.8.0 release. The beta packages are newer, have no users yet, and can still change in any version. They can become `@public` in a later minor version. Every field of a public type is `readonly`; see the [migration note](MIGRATION-READONLY.md).
 
-Until 1.0.0 is released ([#104](https://github.com/Zilvereyes/wow-addon-sdk/issues/104)), public exports can still change with a reviewed proposal. API changes require reviewed declaration snapshots in `api/baselines`, reviewed reports in `packages/*/etc/*.api.md` and migration notes. The [public surface inventory](PUBLIC-SURFACE.md) records each export's purpose.
+From 1.0.0, public exports change only as the rules below allow. API changes require reviewed declaration snapshots in `api/baselines`, reviewed reports in `packages/*/etc/*.api.md` and migration notes. The [public surface inventory](PUBLIC-SURFACE.md) records each export's purpose.
 
 ## Rules for public exports
 

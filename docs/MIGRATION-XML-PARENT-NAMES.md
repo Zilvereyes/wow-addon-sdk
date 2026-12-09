@@ -1,6 +1,6 @@
 # Migration: `$parent` names and XML templates
 
-This change is not released yet. It changes `@wow-addon/xml-analysis` only. Existing TypeScript code still compiles: the new option is optional, and the new result field and types are additions.
+This change is part of version 1.0.0. It changes `@wow-addon/xml-analysis` only. Existing TypeScript code still compiles: the new option is optional, and the new result field and types are additions.
 
 ## What changes
 
