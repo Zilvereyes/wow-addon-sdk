@@ -26,9 +26,10 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "typescript": "^5.8.3",
+    "@microsoft/api-extractor": "^7.52.0",
+    "@types/node": "^22.20.7",
     "dependency-cruiser": "^16.10.0",
-    "@microsoft/api-extractor": "^7.52.0"
+    "typescript": "^5.8.3"
   },
   "license": "MIT"
 }

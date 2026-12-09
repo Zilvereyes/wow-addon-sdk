@@ -47,7 +47,7 @@ You give the SDK the text of a file. It gives you back:
 - **The global names.** These are names in the Lua code that every AddOn in the game can see. Two AddOns that use the same name can break each other.
 - **A list of problems.** Each has a code, such as `TOC0001`, a short message, and the exact place in the file.
 
-The SDK packages only read the text you give them. They do not change your files, run the AddOn's code or connect to the game.
+Most of the SDK packages only read the text you give them. One optional package, `file-references`, looks in a folder you choose. None of them change your files, run the AddOn's code or connect to the game.
 
 ## Is it for me?
 
@@ -195,6 +195,43 @@ MyAddon/Frame.xml:1 error XML0002: Invalid XML syntax or namespace constraints.
 
 [Diagnostic codes](docs/DIAGNOSTIC-CODES.md) explains every code.
 
+### Find missing files
+
+`checkFileReferences` looks in a folder and tells you which of the listed files are missing, cannot be opened, or are written with different upper and lower case. Windows ignores such a difference, but other systems may not.
+
+This function is newer than version 0.8.0, so for now it works only in the SDK folder, not with the files from the release.
+
+```javascript
+import { readFile } from 'node:fs/promises';
+import { parseToc } from '@wow-addon/toc-parser';
+import { checkFileReferences } from '@wow-addon/file-references';
+
+const folder = 'examples/ZilverUI';
+const toc = parseToc(await readFile(`${folder}/ZilverUI_Mainline.toc`, 'utf8'), 'ZilverUI_Mainline.toc');
+
+// '' means the AddOn folder itself. Paths in a .toc file start there.
+const references = toc.metadata.fileEntries.map(({ path, source }) => ({ path, source, directories: [''] }));
+const { diagnostics } = await checkFileReferences(folder, references);
+
+for (const problem of diagnostics) {
+  const line = problem.source.range.start.line + 1;
+  console.log(`${problem.source.file}:${line} ${problem.severity} ${problem.code}: ${problem.message}`);
+}
+```
+
+The example AddOn contains only its `.toc` file, so the check reports:
+
+```text
+ZilverUI_Mainline.toc:11 error FILE0001: File not found: Core.lua
+ZilverUI_Mainline.toc:12 error FILE0001: File not found: Modules\Chat.lua
+ZilverUI_Mainline.toc:13 warning FILE0004: File not checked (variable): [Family]\Core_Family.lua
+ZilverUI_Mainline.toc:14 warning FILE0004: File not checked (variable): Localization\[TextLocale].lua
+```
+
+The last two paths contain a variable in square brackets, which the game replaces. Fill it in yourself before the check, because the answer depends on the game version and language.
+
+For a file mentioned in an XML file, list the folders to try in order, for example `['Ui', '']` for `Ui/View.xml`. This is the [order seen in Classic Era](docs/TOC-SELECTION-CLIENT-PROBE.md).
+
 ### Install it in your own project
 
 The packages are not on npm, so you install them from files:
@@ -219,7 +256,7 @@ If you used an earlier version, read [what changed from 0.7 to 0.8](docs/MIGRATI
 
 ### The packages
 
-The SDK is split into eight packages, so a tool can use only what it needs.
+The SDK is split into nine packages, so a tool can use only what it needs. `file-references` is not in the 0.8.0 release.
 
 | Package | What it does | Main functions |
 | --- | --- | --- |
@@ -227,6 +264,7 @@ The SDK is split into eight packages, so a tool can use only what it needs.
 | `@wow-addon/lua-analysis` | Checks Lua 5.1 code and finds global names | `analyzeLua` |
 | `@wow-addon/xml-parser` | Reads XML files | `parseXml` |
 | `@wow-addon/xml-analysis` | Finds frames, file references and embedded Lua code in XML | `analyzeXml`, `mapXmlValueRanges` |
+| `@wow-addon/file-references` | Finds missing files and wrong upper/lower case in paths | `checkFileReferences` |
 | `@wow-addon/global-registry` | Collects global names and finds conflicts | `buildGlobalRegistry`, `listGlobals` |
 | `@wow-addon/toc-metadata-adapter` | Turns saved settings from `.toc` files into global names, and works out which apply to a game version using rules you supply | `toGlobalDeclarations`, `buildTocGlobalRegistry`, `selectTocVariant`, `evaluateGlobalConditions`, `resolveGlobalRegistry` |
 | `@wow-addon/addon-metadata` | Shared data types that describe an AddOn | Mostly types |
@@ -239,7 +277,7 @@ None of them depend on a particular editor. Positions are zero-based UTF-16 offs
 - **It does not prove that an AddOn works in the game.** It finds mistakes in how files are written, not mistakes in what the code does.
 - **It does not fix or change your files.**
 - **It does not know every rule the game uses.** When the answer depends on the game version, you supply the rules. If the SDK cannot know something, it reports it as unknown instead of guessing.
-- **The packages do not open files or follow references between them.** Your own tool does that. This repository has test scripts that do it for whole AddOns folders.
+- **The packages do not read files from disk or follow references between them.** Your own tool does that. `file-references` only checks that the files you list exist and can be opened. This repository has test scripts that do it for whole AddOns folders.
 - **It does not interpret everything in XML.** For example, it does not work out frame names that use `$parent`.
 - **It does not contain Blizzard's code, images or other game files.**
 

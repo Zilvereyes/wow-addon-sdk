@@ -18,6 +18,10 @@ When a dependency is added, document its upstream license and ensure compliance;
 
 The five original core packages retain no third-party runtime dependency. The separately approved lua-analysis package imports exactly luaparse 0.3.1 (MIT), without vendoring or bundling its source. Its installed dependency retains the original Oskar Schöldström notice. Actual tarball/source/license hashes, lack of runtime subdependencies and lifecycle review are recorded in [the Lua design](DESIGN-LUA-ANALYSIS.md); the repository gate verifies the installed source/license bytes. The SDK's own MIT notice does not replace that dependency notice. The new package's six-file payload includes its private syntax implementation pair; core payloads stay four files each. No installed game sources or assets enter these distributions.
 
+## File reference package
+
+`@wow-addon/file-references` has no third-party runtime dependency. It uses the file system modules that are part of Node.js. `@types/node` and its dependency `undici-types` (both MIT) are used only when the SDK is built and are not included in any package.
+
 ## Approved optional XML runtime dependencies
 
 The user approved XML A–F on 2026-11-17. The seventh workspace, `@wow-addon/xml-parser`, directly pins `saxes` 6.0.0 (ISC) and `xmlchars` 2.2.0 (MIT), alongside the SDK diagnostics package. Saxes declares `xmlchars: ^2.2.0`; the direct exact pin and lockfile retain the reviewed resolution. Existing core/Lua packages gain no dependency. No backend source is bundled, vendored or patched.

@@ -1,8 +1,8 @@
-# Public surface review: frozen core and approved Lua/XML extensions
+# Public surface review: frozen core and approved extensions
 
-Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for **78 overall: 16 runtime values/functions and 62 type-only contracts** across the same eight workspaces. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
+Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for 78 across the same eight workspaces. The ninth workspace, `file-references`, adds five, for **83 overall: 17 runtime values/functions and 66 type-only contracts**. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
 
-The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax and twelve XML analysis exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
+The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax, twelve XML analysis and five file reference exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
 
 ## Diagnostics: five shared contracts
 
@@ -141,6 +141,20 @@ These bring xml-analysis to twelve root exports without a Lua package import or 
 
 See [source0.7 migration](MIGRATION-v0.6-to-v0.7.md) for limits, point/CRLF behavior and decoder identity separation. No inherited condition source is remapped.
 
+## File references: five approved exports
+
+[Approved in issue #83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83#issuecomment-7534609690). These belong only to `@wow-addon/file-references`, which is not in v0.8.0. No other package imports it.
+
+| Export | Consumer need / disposition |
+| --- | --- |
+| `FileReference` | Supply a path, the folders to try in order and the source position |
+| `FileReferenceRejection` | Tell apart the reasons why a path was not checked |
+| `FileReferenceResult` | Tell apart found, missing, unreadable, different case and rejected, with the actual path |
+| `FileReferenceReport` | Read the results in the order of the references, and the diagnostics |
+| `checkFileReferences` | Check references below a folder that the caller selects |
+
+The function lists folders and opens each file to see whether it can be read. It does not read file content. `..` is allowed as long as the path stays below the selected folder, and links below that folder are not followed. The check describes the folder at the time of the call; files can change afterwards. If a file or folder is replaced with a link during the check, the result is `link`. Node.js has no way to lock the path, so this is not a security boundary against a program that changes the folder at the same time. See the [diagnostic codes](DIAGNOSTIC-CODES.md#file-references-not-in-v080).
+
 ## Compatibility disposition
 
 Closed literal unions currently describe the accepted values of the installed SDK version. Adding an issue code, reason, result status, client/mode or symbol kind can break exhaustive consumer TypeScript switches. Treat such a change as an API compatibility change requiring reviewed snapshots, changelog and migration guidance, even if existing runtime paths retain their values. Beta status permits reviewed evolution; it does not make these changes invisible or consumer-safe.
@@ -152,8 +166,8 @@ See [the pre-freeze disposition](PRE-FREEZE-REVIEW.md) for evaluator placement, 
 
 ## File references and client-policy boundary
 
-The public SDK describes references; it does not resolve them. `AddOnFileReference` exposes the parsed path string, its source location and inherited conditions. The XML provider's `XmlFileReference` exposes the target and its source-value mapping. These values are parser facts, not filesystem paths that the SDK has checked. The SDK does not read or stat targets, normalize/canonicalize them, apply root containment, or assign missing-versus-access-denied outcomes. Source identity is the caller-supplied label carried into parser diagnostics and results; it is not an absolute-path or canonical-file guarantee.
+The parsers describe references; they do not resolve them. The optional `file-references` package checks them in folders that the caller chooses. `AddOnFileReference` exposes the parsed path string, its source location and inherited conditions. The XML provider's `XmlFileReference` exposes the target and its source-value mapping. These values are parser facts, not filesystem paths that the SDK has checked. The parsers do not read or stat targets, normalize/canonicalize them, apply root containment, or assign missing-versus-access-denied outcomes. Source identity is the caller-supplied label carried into parser diagnostics and results; it is not an absolute-path or canonical-file guarantee.
 
-Callers own candidate discovery, path-base rules, containment, reads and I/O diagnostics. The private selected-source host may implement those responsibilities, but they do not belong to the eight public SDK packages. In an editor, a definite `ENOENT` may support a missing-file diagnostic; permission or other access failures remain unverifiable, and an unknown client condition must not trigger a speculative lookup. See the [consumer verification and failure distinctions](STAGE-7-ACCEPTANCE.md#review-sequence).
+Callers own candidate discovery, path-base rules, conditions, path variables and reading file content. `file-references` handles containment below the selected folder and the diagnostics for missing and unreadable files. The private selected-source host has its own implementation and does not use the package. In an editor, a definite `ENOENT` may support a missing-file diagnostic; permission or other access failures remain unverifiable, and an unknown client condition must not trigger a speculative lookup. See the [consumer verification and failure distinctions](STAGE-7-ACCEPTANCE.md#review-sequence).
 
 Client selection is also explicit caller policy. `TocSelectionPolicy` supplies candidate suffix precedence and applicability; the SDK contains no inferred Blizzard loader table. Parsed `[Family]`/`[Game]` classifications are metadata, not proof that a client loads a candidate. The bounded Classic Era observation recorded in the [Stage 7 evidence](STAGE-7-ACCEPTANCE.md) is limited to the reported 1.15.9/build 70576 fixture: TOC Lua and family/game variables loaded, and XML references selected the containing XML directory when a candidate also existed at the AddOn root. In a separate [later probe](TOC-SELECTION-CLIENT-PROBE.md#follow-up-missing-xml-directory-target-2026-12-07) with no recorded client build, a Script loaded although no file existed at its XML-directory path. That probe did not test lookup order or identify the exact alternate base. Neither observation establishes suffix precedence or a universal policy. Until separate evidence and review support a policy, consumers must choose and label their own explicit policy; the SDK must not silently promote this observation to a default.

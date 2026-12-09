@@ -8,6 +8,7 @@ const permitted = {
   'lua-analysis': ['lua-analysis', 'diagnostics', 'global-registry'],
   'xml-parser': ['xml-parser', 'diagnostics'],
   'xml-analysis': ['xml-analysis', 'diagnostics', 'global-registry', 'xml-parser'],
+  'file-references': ['file-references', 'diagnostics'],
 };
 module.exports = {
   forbidden: [
