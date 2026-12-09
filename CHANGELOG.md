@@ -279,5 +279,6 @@ This is the first version with package files, as a GitHub pre-release. It is not
 
 - Initial prototype: TOC parser, metadata model and SavedVariables registry.
 
-[Unreleased]: https://github.com/Zilvereyes/wow-addon-sdk/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Zilvereyes/wow-addon-sdk/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v1.0.0
 [0.8.0]: https://github.com/Zilvereyes/wow-addon-sdk/releases/tag/v0.8.0

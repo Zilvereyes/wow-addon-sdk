@@ -2,6 +2,8 @@
 
 Update all eleven packages together. They depend on each other with exact version numbers. Three of them are new, so install all eleven files from the release.
 
+Coming from v0.7.0 or earlier? Read the [migration from v0.7 to v0.8](MIGRATION-v0.7-to-v0.8.md) first. Version 0.8.0 changed some TOC, Lua and XML results, including the new diagnostics `XML0006` and `XUI0004`.
+
 | Change | Packages | What to check | Details |
 | --- | --- | --- | --- |
 | Fields and lists are `readonly` | diagnostics, addon-metadata, toc-parser, global-registry | TypeScript code that writes to a result no longer compiles. Copy the result first. JavaScript is not affected. | [Readonly fields](MIGRATION-READONLY.md) |

@@ -303,7 +303,7 @@ On macOS or Linux:
 npm install ./sdk-packages/*.tgz
 ```
 
-If you used an earlier version, read [what changed from 0.8 to 1.0](docs/MIGRATION-v0.8-to-v1.0.md).
+If you used an earlier version, read [what changed from 0.8 to 1.0](docs/MIGRATION-v0.8-to-v1.0.md). Coming from 0.7 or earlier, first read [what changed from 0.7 to 0.8](docs/MIGRATION-v0.7-to-v0.8.md).
 
 ### The packages
 
