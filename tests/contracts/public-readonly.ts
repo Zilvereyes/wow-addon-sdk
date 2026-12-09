@@ -54,7 +54,7 @@ entry.raw = 'x';
 // @ts-expect-error readonly list
 result.diagnostics.push(diagnostic);
 // @ts-expect-error readonly
-options.client = 'Mainline';
+options.client = metadata.client;
 // @ts-expect-error readonly
 declaration.name = 'x';
 // @ts-expect-error readonly list
