@@ -153,7 +153,7 @@ See [source0.7 migration](MIGRATION-v0.6-to-v0.7.md) for limits, point/CRLF beha
 | `FileReferenceReport` | Read the results in the order of the references, and the diagnostics |
 | `checkFileReferences` | Check references below a folder that the caller selects |
 
-The function lists folders and opens each file to see whether it can be read. It does not read file content. `..` is allowed as long as the path stays below the selected folder, and links below that folder are not followed. The check describes the folder at the time of the call; files can change afterwards. See the [diagnostic codes](DIAGNOSTIC-CODES.md#file-references-not-in-v080).
+The function lists folders and opens each file to see whether it can be read. It does not read file content. `..` is allowed as long as the path stays below the selected folder, and links below that folder are not followed. The check describes the folder at the time of the call; files can change afterwards. If a file or folder is replaced with a link during the check, the result is `link`. Node.js has no way to lock the path, so this is not a security boundary against a program that changes the folder at the same time. See the [diagnostic codes](DIAGNOSTIC-CODES.md#file-references-not-in-v080).
 
 ## Compatibility disposition
 

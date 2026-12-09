@@ -2,6 +2,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import fsPromises from 'node:fs/promises';
+import {syncBuiltinESMExports} from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -113,6 +115,32 @@ test('links below the root are not followed, and the root itself may be a link',
       assert.deepEqual(await check(root, 'File.lua'), {status: 'rejected', reason: 'link'});
     }
   }));
+
+test('a folder or file that is replaced with a link during the check is reported as a link', async () => {
+  const original = fsPromises.open;
+  // Replaces the target after the folders are listed and right before the file is opened.
+  const checkWhileReplacing = async (root, target, link) => {
+    fsPromises.open = async (...args) => {
+      fs.renameSync(path.join(root, target), path.join(root, `${target}.old`));
+      fs.symlinkSync(link, path.join(root, target), 'junction');
+      return original(...args);
+    };
+    syncBuiltinESMExports();
+    try { return await check(root, 'Ui\\Core.lua'); } finally { fsPromises.open = original; syncBuiltinESMExports(); }
+  };
+  const files = ['Elsewhere/Core.lua', 'MyAddon/Ui/Core.lua'], link = {status: 'rejected', reason: 'link'};
+  await workspace(files, async ({top, root}) => assert.deepEqual(await checkWhileReplacing(root, 'Ui', path.join(top, 'Elsewhere')), link));
+  // Windows needs extra rights to create a link to a file.
+  if (!windows) await workspace(files, async ({top, root}) =>
+    assert.deepEqual(await checkWhileReplacing(root, 'Ui/Core.lua', path.join(top, 'Elsewhere/Core.lua')), link));
+});
+
+test('names that Windows reserves for devices are invalid on every system', () => workspace(['MyAddon/Console.lua', 'MyAddon/Com10.lua'], async ({root}) => {
+  for (const value of ['NUL', 'nul.lua', 'CON.xml', 'Aux\\Core.lua', 'Ui\\prn.tar.lua', 'COM1.lua', 'lpt9', 'COM¹.lua', 'NUL .lua', 'CONIN$', 'conout$.lua']) {
+    assert.deepEqual(await check(root, value), {status: 'rejected', reason: 'invalid-path'}, value);
+  }
+  for (const file of ['Console.lua', 'Com10.lua']) assert.deepEqual(await check(root, file), {status: 'found', file});
+}));
 
 test('folders, files used as folders, variables and letters outside A-Z', () =>
   workspace(['MyAddon/Core.lua', 'MyAddon/Ui/View.xml', 'MyAddon/Ærø.lua', 'MyAddon/[Odd]/Core.lua'], async ({root}) => {

@@ -50,6 +50,8 @@ export interface FileReferenceReport {
 type Listing = { readonly name: string; readonly kind: 'file' | 'directory' | 'link' | 'other' }[];
 
 const SEPARATORS = /[\\/]+/;
+/** Windows reserves these names for devices, also with an extension. */
+const DEVICE = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i;
 const MISSING: FileReferenceResult = { status: 'missing' };
 const UNREADABLE: FileReferenceResult = { status: 'unreadable' };
 const foldCase = (name: string): string => name.replace(/[A-Z]/g, letter => letter.toLowerCase());
@@ -65,7 +67,8 @@ function pathProblem(value: string): FileReferenceRejection | undefined {
   if (/^$|^[\\/]|[\\/]$|[\0-\x1f<>:"|?*]/.test(value)) return 'invalid-path';
   if (/\[[^\]\\/]*\]/.test(value)) return 'variable';
   // Windows ignores a dot or space at the end of a name, so such a name is never exact.
-  return value.split(SEPARATORS).some(name => name !== '.' && name !== '..' && /[ .]$/.test(name)) ? 'invalid-path' : undefined;
+  return value.split(SEPARATORS).some(name => name !== '.' && name !== '..' && (/[ .]$/.test(name) || DEVICE.test(name)))
+    ? 'invalid-path' : undefined;
 }
 
 /** Combines both paths without file access. Undefined means that the path leaves the root. */
@@ -132,10 +135,17 @@ export async function checkFileReferences(root: string, references: readonly Fil
     return listing;
   }
   /** Permissions are only reliable when the file is actually opened. */
+  async function tryOpen(file: string): Promise<FileReferenceResult | undefined> {
+    const full = path.join(base, file);
+    let problem: FileReferenceResult | undefined;
+    try { await (await open(full, 'r')).close(); } catch (error) { problem = failure(error); }
+    // A folder or file can be replaced with a link after it was listed. Its real path is then a different one.
+    try { return await realpath(full) === full ? problem : rejected('link'); } catch (error) { return problem ?? failure(error); }
+  }
   function openProblem(file: string): Promise<FileReferenceResult | undefined> {
     let problem = opened.get(file);
     if (!problem) {
-      problem = open(path.join(base, file), 'r').then(handle => handle.close()).then(() => undefined, failure);
+      problem = tryOpen(file);
       opened.set(file, problem);
     }
     return problem;
@@ -145,7 +155,7 @@ export async function checkFileReferences(root: string, references: readonly Fil
     const names = namesBelowRoot(directory, value);
     if (!names) return rejected('outside-root');
     if (names.length === 0) return rejected('wrong-type');
-    // Only names from a directory listing are used to open anything, so a path cannot leave the root.
+    // Only names from a directory listing are used to open anything.
     const actual: string[] = [];
     for (const [index, name] of names.entries()) {
       let listing: Listing;
