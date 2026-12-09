@@ -4,6 +4,10 @@ Changes are recorded by release. This project is in pre-1.0 development.
 
 ## [Unreleased]
 
+### New union members
+
+- `GlobalKind` (`@wow-addon/global-registry`): `game-api`, for names that the game provides (issue #85). Code that switches over every kind needs a case or a default branch.
+
 ### Public exports and readonly fields (issue #103)
 
 - The 80 exports of diagnostics, addon-metadata, toc-parser, global-registry, toc-metadata-adapter, lua-analysis, xml-parser and xml-analysis are now `@public`. The 16 exports of file-references, luals-globals and game-api-names stay `@beta`.
