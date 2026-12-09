@@ -14,6 +14,8 @@ addon-metadata      global-registry      # siblings: no mutual dependencies
 
 `file-references` is a separate leaf that imports only `diagnostics`. It is the only package with file system access: `check-architecture.mjs` allows it `node:fs/promises` and `node:path`, and rejects Node.js modules in every other package. No package imports it.
 
+`luals-globals` is a separate leaf that imports only types from `global-registry`. It produces text for Lua Language Server and has no file system access. No package imports it.
+
 `toc-parser` uses `diagnostics` and `addon-metadata`. The registry uses only `diagnostics`. `toc-metadata-adapter` translates metadata into `GlobalDeclaration[]` and can call `buildGlobalRegistry` for convenience.
 
 These checks protect the architecture:
@@ -22,7 +24,7 @@ These checks protect the architecture:
 2. `.dependency-cruiser.cjs` is a second check of the dependency graph and needs dependency-cruiser.
 3. `scripts/check-api-snapshots.mjs` compares the compiled API contract with the committed `.d.ts` baselines and fails closed.
 4. `packages/*/api-extractor.json` and `packages/*/etc/*.api.md` configure the strict API Extractor check, which is required in CI and has versioned reports. Reports that are regenerated locally need an explicit review.
-5. `scripts/check-public-exports.mjs` checks the package exports, the identical SDK MIT licenses in all nine publishable workspaces, and the separately approved backend and license hashes.
+5. `scripts/check-public-exports.mjs` checks the package exports, the identical SDK MIT licenses in all ten publishable workspaces, and the separately approved backend and license hashes.
 6. `scripts/check-package-contents.mjs` rejects missing or unexpected files in npm's actual dry-run list.
 
 v0.3.0 adds four beta contracts to `addon-metadata`: a separate environment schema 1, the client environment, and the logical and exact TOC variant identities. Metadata schema 2 and the behavior of the parser and registry do not change. See the [migration](MIGRATION-v0.2-to-v0.3.md).
@@ -57,7 +59,7 @@ v0.3.3 keeps the neutral `ResolvedAvailability` type in global-registry and the 
 
 v0.3.4's [resolver](DESIGN-v0.3.4.md) lives in that same leaf: select exact source variants, consume selected metadata/associated provider projections, copy declarations under caller logical IDs, evaluate them and derive activeGlobals. Static activation/provenance stays distinct from evaluation. Only known-active copied records feed existing registry conflict checks; no reverse import, filesystem dependency or parser package is added. The new result schema 1 is separate from metadata schema 2.
 
-The [pre-freeze review](PRE-FREEZE-REVIEW.md) records why evaluator/orchestration placement is retained: a provider can produce registry contracts without importing the orchestration leaf. An external caller composes providers and resolver; a neutral orchestration package remains an explicit future design choice. Naming ConditionEvaluationRule changes no edge or runtime behavior. Every export remains beta; [the surface inventory](PUBLIC-SURFACE.md) identifies the 52 core contracts, five Lua, nine XML syntax, twelve XML analysis and five file reference exports (83 overall).
+The [pre-freeze review](PRE-FREEZE-REVIEW.md) records why evaluator/orchestration placement is retained: a provider can produce registry contracts without importing the orchestration leaf. An external caller composes providers and resolver; a neutral orchestration package remains an explicit future design choice. Naming ConditionEvaluationRule changes no edge or runtime behavior. Every export remains beta; [the surface inventory](PUBLIC-SURFACE.md) identifies the 52 core contracts, five Lua, nine XML syntax, twelve XML analysis, five file reference and five Lua Language Server exports (88 overall).
 
 The approved [v0.4.0 Lua extension](DESIGN-LUA-ANALYSIS.md) exercises that producer boundary. Lua analysis imports registry and diagnostics types plus pinned luaparse 0.3.1. Internal syntax and lexical-provider modules are distinct. That milestone added three root beta exports (55 overall) and tested Lua plus TOC declaration composition in the external caller. The later selected-source graph remains in private tooling. Repository checks enforce Lua source and license hashes and the allowed manifest and import edges.
 

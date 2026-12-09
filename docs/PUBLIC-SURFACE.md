@@ -1,8 +1,8 @@
 # Public surface review: frozen core and approved extensions
 
-Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for 78 across the same eight workspaces. The ninth workspace, `file-references`, adds five, for **83 overall: 17 runtime values/functions and 66 type-only contracts**. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
+Core review baseline: v0.3.5 integrated at `0cee5c9`, including the user's named rule. The five core root entry points retain **52 beta declarations**. Approved Lua/profile milestones reached 56, XML syntax reached 65 and XML provider A–D reached 73. Approved v0.7.0 inline Lua A–E adds five, for 78 across the same eight workspaces. The ninth workspace, `file-references`, adds five, for 83. The tenth, `luals-globals`, adds five more, for **88 overall: 18 runtime values/functions and 70 type-only contracts**. The original 30 exports, core ABI and earlier defaults remain; Lua options gain explicit optional context and XML analysis gains a separate mapper. Nothing is promoted to public stability or removed merely to reduce a count.
 
-The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax, twelve XML analysis and five file reference exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
+The source inventory is 16 metadata, five diagnostics, eleven registry, two TOC parser, eighteen adapter, five Lua, nine XML syntax, twelve XML analysis, five file reference and five Lua Language Server exports, each requiring exactly one `@beta`. Source AST auditing, compiled declaration snapshots and strict API Extractor are the acceptance gates; current-run outcomes are recorded separately. Backend objects and internal syntax-module exports do not become root API. Every root export has one consumer-purpose row below.
 
 ## Diagnostics: five shared contracts
 
@@ -154,6 +154,20 @@ See [source0.7 migration](MIGRATION-v0.6-to-v0.7.md) for limits, point/CRLF beha
 | `checkFileReferences` | Check references below a folder that the caller selects |
 
 The function lists folders and opens each file to see whether it can be read. It does not read file content. `..` is allowed as long as the path stays below the selected folder, and links below that folder are not followed. The check describes the folder at the time of the call; files can change afterwards. If a file or folder is replaced with a link during the check, the result is `link`. Node.js has no way to lock the path, so this is not a security boundary against a program that changes the folder at the same time. See the [diagnostic codes](DIAGNOSTIC-CODES.md#file-references-not-in-v080).
+
+## Lua Language Server: five approved exports
+
+[Approved in issue #84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84#issuecomment-7553053503). These belong only to `@wow-addon/luals-globals`, which is not in v0.8.0. No other package imports it.
+
+| Export | Consumer need / disposition |
+| --- | --- |
+| `LuaLsGlobalsOptions` | Choose the activation states to include |
+| `LuaLsSkipReason` | Tell apart a left-out activation state and an invalid Lua name |
+| `LuaLsSkippedGlobal` | Read a left-out declaration with its source position |
+| `LuaLsGlobalsResult` | Read the file text, the included names and the left-out declarations |
+| `createLuaLsGlobals` | Turn `GlobalDeclaration[]` into a `---@meta` file |
+
+By default, `unconditional` and `unknown` names are included. Names that are not valid in Lua 5.1 are left out, and so is `goto`: it is valid in Lua 5.1, but Lua Language Server reports `goto = nil` as a syntax error unless it is set to Lua 5.1. Every name is typed `any`; frame types need WoW API definitions ([#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85)). The text is the same for the same input, so a caller can compare it with the saved file before writing. The function writes no files and does not change editor settings.
 
 ## Compatibility disposition
 

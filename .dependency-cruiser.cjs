@@ -9,6 +9,7 @@ const permitted = {
   'xml-parser': ['xml-parser', 'diagnostics'],
   'xml-analysis': ['xml-analysis', 'diagnostics', 'global-registry', 'xml-parser'],
   'file-references': ['file-references', 'diagnostics'],
+  'luals-globals': ['luals-globals', 'global-registry'],
 };
 module.exports = {
   forbidden: [

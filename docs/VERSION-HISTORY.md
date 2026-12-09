@@ -20,6 +20,8 @@ v0.8.0 is the first version with package files, as a GitHub pre-release. It chan
 
 After v0.8.0, the new package `@wow-addon/file-references` finds missing files and wrong upper/lower case in paths ([#83](https://github.com/Zilvereyes/wow-addon-sdk/issues/83)). It is not in a release yet.
 
+The new package `@wow-addon/luals-globals` writes the global names of AddOns in a file for Lua Language Server ([#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84)). It is not in a release yet either.
+
 PR #30 implements private tooling for traversal from the selected TOC, supervised parsing of referenced Lua and XML, and resolution with original source positions. The first full runs did not finish within the operation limit. Later runs did, and a full run was [accepted with known deviations](STAGE-7-ACCEPTANCE.md) on 2026-12-07. See the [implementation plan](IMPLEMENTATION-SELECTED-SOURCE-GRAPH.md) and [corpus evidence](REVIEW-SELECTED-SOURCE-CORPUS.md).
 
 See also the [v0.1 → v0.2 migration guide](MIGRATION-v0.1-to-v0.2.md).
@@ -69,7 +71,6 @@ The remaining work is in GitHub issues. [#89](https://github.com/Zilvereyes/wow-
 
 | Open work | Issue |
 | --- | --- |
-| Adapter for Lua Language Server | [#84](https://github.com/Zilvereyes/wow-addon-sdk/issues/84) |
 | `$parent` names and inherited XML templates | [#79](https://github.com/Zilvereyes/wow-addon-sdk/issues/79) |
 | WoW API names for each game version | [#85](https://github.com/Zilvereyes/wow-addon-sdk/issues/85) |
 | `1.0.0`: **Consumer API Stability**, SemVer guarantees | [#87](https://github.com/Zilvereyes/wow-addon-sdk/issues/87) |

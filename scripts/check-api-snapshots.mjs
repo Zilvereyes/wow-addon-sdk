@@ -5,7 +5,7 @@ import path from 'node:path';
 import url from 'node:url';
 import ts from 'typescript';
 const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
-const packages = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis','file-references'];
+const packages = ['diagnostics','addon-metadata','toc-parser','global-registry','toc-metadata-adapter','lua-analysis','xml-parser','xml-analysis','file-references','luals-globals'];
 const errors=[];
 // Approved per-package beta root surfaces, including the five inline-Lua
 // additions. The existing exports and runtime/type distinction are preserved.
@@ -14,6 +14,7 @@ const surfaces = new Map([
   ['global-registry', [11, 2]], ['toc-metadata-adapter', [18, 5]],
   ['lua-analysis', [5, 1]], ['xml-parser', [9, 1]], ['xml-analysis', [12, 2]],
   ['file-references', [5, 1]],
+  ['luals-globals', [5, 1]],
 ]);
 function checkSurface(name, filename) {
   const ast = ts.createSourceFile(filename, readFileSync(filename, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -50,4 +51,4 @@ for (const name of packages) {
 if (errors.length) {
   for (const error of errors) console.error(`API ERROR: ${error}`);
   process.exitCode = 1;
-} else console.log(`API snapshot PASS: ${packages.length} declaration surfaces match reviewed baselines; 83 beta exports (17 runtime, 66 type-only)`);
+} else console.log(`API snapshot PASS: ${packages.length} declaration surfaces match reviewed baselines; 88 beta exports (18 runtime, 70 type-only)`);

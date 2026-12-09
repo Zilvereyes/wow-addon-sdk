@@ -1,0 +1,6 @@
+## Interface: 11509
+## Title: MyAddon
+## Dependencies: OtherAddon
+## SavedVariables: MyAddonDB
+Core.lua
+Frame.xml

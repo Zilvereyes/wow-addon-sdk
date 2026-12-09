@@ -17,6 +17,7 @@ const allowed = new Map([
   ['xml-parser', ['diagnostics']],
   ['xml-analysis', ['diagnostics','global-registry','xml-parser']],
   ['file-references', ['diagnostics']],
+  ['luals-globals', ['global-registry']],
 ]);
 const external = new Map([
   ['lua-analysis', { luaparse: '0.3.1' }],

@@ -8,7 +8,7 @@
 | `@wow-addon/xml-analysis.analyzeXml` | Provides `Include` and `Script` targets and their source ranges. The editor walks reachable XML and checks paths on disk. It uses the decoded `target.value` for lookup and `target.source.range` for the warning in VS Code. |
 | `@wow-addon/toc-metadata-adapter.toGlobalDeclarations` | Provides SavedVariables declarations. The editor writes unconditional declarations to an editor-only Lua file for LuaLS and refreshes it when the selected TOC is saved. |
 
-The editor owns the file layout, game policy and diagnostic lifecycle. The SDK supplies parsing and source ranges through its public beta API. The [VS Code test](https://github.com/Zilvereyes/vscode-wow-toc/blob/1282e2ca9ca3776ec32c4366cc145548f8a8c194/tests/client-aware-xml-editor.cjs) switches between Classic Era and Retail in one workspace and verifies that Problems reflects the newly selected client.
+The editor owns the file layout, game policy and diagnostic lifecycle. Since issue 84, `@wow-addon/luals-globals` can create the whole Lua Language Server file, including frames and Lua globals; the extension does not use it yet. The SDK supplies parsing and source ranges through its public beta API. The [VS Code test](https://github.com/Zilvereyes/vscode-wow-toc/blob/1282e2ca9ca3776ec32c4366cc145548f8a8c194/tests/client-aware-xml-editor.cjs) switches between Classic Era and Retail in one workspace and verifies that Problems reflects the newly selected client.
 
 See the extension's [build instructions](https://github.com/Zilvereyes/vscode-wow-toc/blob/1282e2ca9ca3776ec32c4366cc145548f8a8c194/README.md#sdk-dependency) to reproduce the pinned build.
 
