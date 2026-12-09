@@ -12,7 +12,7 @@ const errors=[];
 const surfaces = new Map([
   ['diagnostics', [5, 0]], ['addon-metadata', [16, 4]], ['toc-parser', [2, 1]],
   ['global-registry', [11, 2]], ['toc-metadata-adapter', [18, 5]],
-  ['lua-analysis', [5, 1]], ['xml-parser', [9, 1]], ['xml-analysis', [12, 2]],
+  ['lua-analysis', [5, 1]], ['xml-parser', [9, 1]], ['xml-analysis', [14, 2]],
   ['file-references', [5, 1]],
   ['luals-globals', [5, 1]],
 ]);
@@ -51,4 +51,4 @@ for (const name of packages) {
 if (errors.length) {
   for (const error of errors) console.error(`API ERROR: ${error}`);
   process.exitCode = 1;
-} else console.log(`API snapshot PASS: ${packages.length} declaration surfaces match reviewed baselines; 88 beta exports (18 runtime, 70 type-only)`);
+} else console.log(`API snapshot PASS: ${packages.length} declaration surfaces match reviewed baselines; 90 beta exports (18 runtime, 72 type-only)`);

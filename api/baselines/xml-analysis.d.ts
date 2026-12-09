@@ -15,11 +15,32 @@ export interface XmlAnalysisPolicy {
     readonly handlerContainers: readonly XmlElementSelector[];
     readonly handlerElements: readonly XmlElementSelector[];
 }
+/**
+ * A named frame that a template creates in every frame that inherits it.
+ * `name` is the text after a leading `$parent` when `parentRelative` is true,
+ * and the whole name otherwise. It is null when the name cannot be resolved.
+ * `parent` is the index of the nearest named child above this one, or null
+ * for the inheriting frame itself. @beta
+ */
+export interface XmlTemplateChild {
+    readonly name: string | null;
+    readonly parentRelative: boolean;
+    readonly parent: number | null;
+    readonly source: SourceReference;
+}
+/** A template (`virtual="true"`), with the children of the templates it inherits included. @beta */
+export interface XmlTemplate {
+    readonly name: string;
+    readonly children: readonly XmlTemplateChild[];
+    readonly source: SourceReference;
+}
 /** Caller-owned inventory identity and inherited restrictions, copied per call. @beta */
 export interface XmlAnalysisOptions {
     readonly addonId: string;
     readonly policy: XmlAnalysisPolicy;
     readonly conditions?: readonly ConditionDescriptor[];
+    /** Templates from files that were loaded earlier, in load order, such as an earlier result's `templates`. */
+    readonly templates?: readonly XmlTemplate[];
 }
 /** Unresolved frame/template fact; an optional declaration always has unknown activation. @beta */
 export interface XmlFrameCandidate {
@@ -53,6 +74,8 @@ export interface XmlAnalysisResult {
     readonly scripts: readonly XmlInlineScript[];
     readonly declarations: readonly GlobalDeclaration[];
     readonly diagnostics: readonly Diagnostic[];
+    /** The input templates followed by this file's templates. A later template replaces one with the same name. */
+    readonly templates: readonly XmlTemplate[];
 }
 /**
  * Extract bounded XML facts under an explicit caller policy, without executing
@@ -68,6 +91,14 @@ export interface XmlAnalysisResult {
  * warning from the XML parser is passed on and does not change completeness.
  * Returned nested records are independently owned, not runtime frozen. Inline
  * bodies are not parsed as Lua.
+ * A name that starts with `$parent`, and the named children of inherited
+ * templates, give declarations by the rules observed on Classic Era 1.15.9
+ * (see docs/PARENT-NAMES-CLIENT-PROBE.md). Only templates defined earlier in
+ * the file or given in `templates` are used. Names that depend on untested
+ * rules or unknown templates get no declaration. Templates passed on from
+ * the input count toward the output limit. A failed result returns no
+ * templates, so callers keep their previous list. A file whose root is not
+ * in `policy.roots` passes the input templates on unchanged.
  * Callers own process/heap/deadline supervision; this API is not a JS sandbox.
  * @beta
  */

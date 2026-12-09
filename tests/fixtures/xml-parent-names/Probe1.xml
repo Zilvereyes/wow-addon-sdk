@@ -1,0 +1,50 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+<!-- 1. Named parent, also through Layers and Frames. -->
+  <Frame name="Sdk79P1">
+    <Layers><Layer><FontString name="$parentSdk79C1Text" inherits="GameFontNormal"/><Texture name="$parentSdk79C1Tex"/></Layer></Layers>
+    <Frames><Frame name="$parentSdk79C1"/></Frames>
+    <Scripts><OnLoad>Sdk79Register(self, "1")</OnLoad></Scripts>
+  </Frame>
+  <!-- 2. Chain over three levels. -->
+  <Frame name="Sdk79P2"><Frames><Frame name="$parentSdk79C2a"><Frames><Frame name="$parentSdk79C2b"><Frames><Frame name="$parentSdk79C2c"/></Frames></Frame></Frames></Frame></Frames><Scripts><OnLoad>Sdk79Register(self, "2")</OnLoad></Scripts></Frame>
+  <!-- 3. Unnamed parent: with a named grandparent, and with no named ancestor at all. -->
+  <Frame name="Sdk79G3"><Frames><Frame><Frames><Frame name="$parentSdk79C3a"/></Frames></Frame></Frames><Scripts><OnLoad>Sdk79Register(self, "3a")</OnLoad></Scripts></Frame>
+  <Frame><Frames><Frame name="$parentSdk79C3b"/></Frames><Scripts><OnLoad>Sdk79Register(self, "3b")</OnLoad></Scripts></Frame>
+  <!-- 4. Spelling and position. -->
+  <Frame name="Sdk79P4">
+    <Frames><Frame name="$ParentSdk79C4Title"/><Frame name="$PARENTSdk79C4Upper"/><Frame name="Sdk79C4Mid$parentEnd"/><Frame name="$parentSdk79C4Twice$parent"/></Frames>
+    <Scripts><OnLoad>Sdk79Register(self, "4")</OnLoad></Scripts>
+  </Frame>
+  <!-- 5. Top level with and without a parent attribute. -->
+  <Frame name="$parentSdk79C5a" parent="UIParent"><Scripts><OnLoad>Sdk79Register(self, "5a")</OnLoad></Scripts></Frame>
+  <Frame name="$parentSdk79C5b"><Scripts><OnLoad>Sdk79Register(self, "5b")</OnLoad></Scripts></Frame>
+  <!-- 6. Template children in a named and an unnamed frame. -->
+  <Frame name="Sdk79T6" virtual="true">
+    <Layers><Layer><Texture name="$parentSdk79C6Tex"/></Layer></Layers>
+    <Frames><Frame name="$parentSdk79C6"><Frames><Frame name="$parentSdk79C6Deep"/></Frames></Frame></Frames>
+  </Frame>
+  <Frame name="Sdk79I6" inherits="Sdk79T6"><Scripts><OnLoad>Sdk79Register(self, "6named")</OnLoad></Scripts></Frame>
+  <Frame inherits="Sdk79T6"><Scripts><OnLoad>Sdk79Register(self, "6unnamed")</OnLoad></Scripts></Frame>
+  <Frame name="Sdk79P6"><Frames><Frame name="$parentSdk79I6Inner" inherits="Sdk79T6"/></Frames><Scripts><OnLoad>Sdk79Register(self, "6nested")</OnLoad></Scripts></Frame>
+  <!-- 7. A template that inherits a template, and two templates in one inherits. -->
+  <Frame name="Sdk79T7a" virtual="true"><Frames><Frame name="$parentSdk79C7a"/></Frames></Frame>
+  <Frame name="Sdk79T7b" virtual="true" inherits="Sdk79T7a"><Frames><Frame name="$parentSdk79C7b"/></Frames></Frame>
+  <Frame name="Sdk79I7" inherits="Sdk79T7b"><Scripts><OnLoad>Sdk79Register(self, "7chain")</OnLoad></Scripts></Frame>
+  <Frame name="Sdk79T7c" virtual="true"><Frames><Frame name="$parentSdk79C7c"/></Frames></Frame>
+  <Frame name="Sdk79T7d" virtual="true"><Frames><Frame name="$parentSdk79C7d"/></Frames></Frame>
+  <Frame name="Sdk79I7cd" inherits="Sdk79T7c, Sdk79T7d"><Scripts><OnLoad>Sdk79Register(self, "7multi")</OnLoad></Scripts></Frame>
+  <!-- 8. Template used before it is defined, from a later file, and from another AddOn. -->
+  <Frame name="Sdk79I8a" inherits="Sdk79T8a"><Scripts><OnLoad>Sdk79Register(self, "8before")</OnLoad></Scripts></Frame>
+  <Frame name="Sdk79T8a" virtual="true"><Frames><Frame name="$parentSdk79C8a"/></Frames></Frame>
+  <Frame name="Sdk79I8b" inherits="Sdk79T8b"><Scripts><OnLoad>Sdk79Register(self, "8laterfile")</OnLoad></Scripts></Frame>
+  <Frame name="Sdk79I8c" inherits="Sdk79T8c"><Scripts><OnLoad>Sdk79Register(self, "8otheraddon")</OnLoad></Scripts></Frame>
+  <!-- 9. A named template child without $parent, used twice. -->
+  <Frame name="Sdk79T9" virtual="true"><Frames><Frame name="Sdk79C9Fixed"/></Frames></Frame>
+  <Frame name="Sdk79I9a" inherits="Sdk79T9"><Scripts><OnLoad>Sdk79Register(self, "9a")</OnLoad></Scripts></Frame>
+  <Frame name="Sdk79I9b" inherits="Sdk79T9"><Scripts><OnLoad>Sdk79Register(self, "9b")</OnLoad></Scripts></Frame>
+  <!-- 10. Animation group and animation. -->
+  <Frame name="Sdk79P10">
+    <Animations><AnimationGroup name="$parentSdk79C10Group"><Alpha name="$parentSdk79C10Alpha" fromAlpha="1" toAlpha="0" duration="1" order="1"/></AnimationGroup></Animations>
+    <Scripts><OnLoad>Sdk79Register(self, "10")</OnLoad></Scripts>
+  </Frame>
+</Ui>

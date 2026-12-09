@@ -264,7 +264,7 @@ function auditApiSnapshots(mutate = () => {}) {
       const declarations = name === 'xml-analysis' ?
         ['XmlElementSelector', 'XmlAnalysisPolicy', 'XmlAnalysisOptions', 'XmlFrameCandidate',
           'XmlFileReference', 'XmlInlineScript', 'XmlAnalysisResult', 'XmlMappedSourcePart',
-          'XmlSourceMapping', 'XmlSourceMappingResult']
+          'XmlSourceMapping', 'XmlSourceMappingResult', 'XmlTemplate', 'XmlTemplateChild']
           .map(name => `/** @beta */\nexport interface ${name} {}`).join('\n') +
           '\n/** @beta */\nexport declare function analyzeXml(): unknown;\n' +
           '\n/** @beta */\nexport declare function mapXmlValueRanges(): unknown;\n' :
@@ -278,10 +278,10 @@ function auditApiSnapshots(mutate = () => {}) {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 
-test('API gate preserves 88 beta exports and the provider runtime/type split even if copied baselines are changed too', () => {
+test('API gate preserves 90 beta exports and the provider runtime/type split even if copied baselines are changed too', () => {
   const valid = auditApiSnapshots();
   assert.equal(valid.status, 0, valid.stderr);
-  assert.match(valid.stdout, /88 beta exports \(18 runtime, 70 type-only\)/);
+  assert.match(valid.stdout, /90 beta exports \(18 runtime, 72 type-only\)/);
   for (const alter of [
     declarations => declarations.replace('@beta', '@public'),
     declarations => declarations + '/** @beta */\nexport interface UnreviewedProviderExport {}\n',
@@ -294,7 +294,7 @@ test('API gate preserves 88 beta exports and the provider runtime/type split eve
       }
     });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /public API surface for xml-analysis must retain 12 beta exports \(2 runtime\)/);
+    assert.match(result.stderr, /public API surface for xml-analysis must retain 14 beta exports \(2 runtime\)/);
   }
   const missing = auditApiSnapshots(root => fs.unlinkSync(path.join(root, 'api/baselines/xml-analysis.d.ts')));
   assert.notEqual(missing.status, 0);

@@ -1,0 +1,4 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+<Frame name="Sdk79T8b" virtual="true"><Frames><Frame name="$parentSdk79C8b"/></Frames></Frame>
+  <Frame name="Sdk79I8b2" inherits="Sdk79T8b"><Scripts><OnLoad>Sdk79Register(self, "8samefileafter")</OnLoad></Scripts></Frame>
+</Ui>

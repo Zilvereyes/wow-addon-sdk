@@ -267,7 +267,7 @@ Til din egen AddOn angiver du først din AddOn og derefter de AddOns, den afhæn
 node examples/luals-globals/create.mjs "C:\Path\To\MyAddon" "C:\Path\To\OtherAddon" --out "C:\Path\To\MyAddon\Generated\AddOnGlobals.lua"
 ```
 
-Scriptet læser kun de filer, der står i hver `.toc`-fil. Navne, der kun gælder for nogle spilversioner, og frame-navne, der begynder med `$parent`, bliver udeladt. Funktionen er også nyere end version 0.8.0.
+Scriptet læser kun de filer, der står i hver `.toc`-fil. Navne, der kun gælder for nogle spilversioner, bliver udeladt. Frame-navne, der begynder med `$parent`, regnes ud efter de regler, spillet bruger. Skabeloner sendes videre i indlæsningsrækkefølge, med hver AddOns afhængigheder først. Funktionen er også nyere end version 0.8.0.
 
 ### Installér det i dit eget projekt
 
@@ -316,7 +316,7 @@ Ingen af dem er bundet til et bestemt redigeringsprogram. Placeringer er UTF-16-
 - **Det retter eller ændrer ikke dine filer.**
 - **Det kender ikke alle spillets regler.** Når svaret afhænger af spilversionen, angiver du selv reglerne. Hvis SDK'et ikke kan vide noget, melder det, at det er ukendt, i stedet for at gætte.
 - **Pakkerne læser ikke filer fra disken og følger ikke henvisninger mellem dem.** Det gør dit eget værktøj. `file-references` tjekker kun, at de filer, du nævner, findes og kan åbnes. I dette projekt ligger der testscripts, som gør det for hele AddOns-mapper.
-- **Det fortolker ikke alt i XML.** Det regner for eksempel ikke frame-navne ud, der bruger `$parent`.
+- **Det fortolker ikke alt i XML.** Det regner frame-navne med `$parent` ud og de frames, som skabeloner laver, men ikke Blizzards egne skabeloner og ikke navne, der afhænger af tilfælde, som [testen i spillet](docs/PARENT-NAMES-CLIENT-PROBE.md) ikke dækkede.
 - **Det indeholder ikke Blizzards kode, billeder eller andre spilfiler.**
 
 ## Almindelige problemer

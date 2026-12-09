@@ -267,7 +267,7 @@ To use it for your own AddOn, name your AddOn first, then the AddOns it depends 
 node examples/luals-globals/create.mjs "C:\Path\To\MyAddon" "C:\Path\To\OtherAddon" --out "C:\Path\To\MyAddon\Generated\AddOnGlobals.lua"
 ```
 
-The script reads only the files listed in each `.toc` file. Names that apply only to some game versions, and frame names that start with `$parent`, are left out. This function is also newer than version 0.8.0.
+The script reads only the files listed in each `.toc` file. Names that apply only to some game versions are left out. Frame names that start with `$parent` are worked out by the rules seen in the game. Templates are passed on in load order, with each AddOn's dependencies first. This function is also newer than version 0.8.0.
 
 ### Install it in your own project
 
@@ -316,7 +316,7 @@ None of them depend on a particular editor. Positions are zero-based UTF-16 offs
 - **It does not fix or change your files.**
 - **It does not know every rule the game uses.** When the answer depends on the game version, you supply the rules. If the SDK cannot know something, it reports it as unknown instead of guessing.
 - **The packages do not read files from disk or follow references between them.** Your own tool does that. `file-references` only checks that the files you list exist and can be opened. This repository has test scripts that do it for whole AddOns folders.
-- **It does not interpret everything in XML.** For example, it does not work out frame names that use `$parent`.
+- **It does not interpret everything in XML.** It works out frame names that use `$parent` and the frames that templates create, but not Blizzard's own templates, and not names that depend on cases the [game test](docs/PARENT-NAMES-CLIENT-PROBE.md) did not cover.
 - **It does not contain Blizzard's code, images or other game files.**
 
 ## Common problems
