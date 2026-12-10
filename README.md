@@ -54,7 +54,7 @@ Most of the SDK packages only read the text you give them. One optional package,
 | You want to… | Does it fit? |
 | --- | --- |
 | Play with AddOns | No. There is nothing here to install in the game. |
-| Write an AddOn and get help while you type | Try the VS Code extension [Zilvereyes WoW TOC](https://github.com/Zilvereyes/vscode-wow-toc), which uses this SDK. |
+| Write an AddOn and get help while you type | Try the VS Code extension [Zilvereyes WoW TOC](https://github.com/Zilvereyes/vscode-wow-addon-toc), which uses this SDK. |
 | Check the files of an AddOn from the command line | Yes. See [Check your own AddOn](#check-your-own-addon). |
 | Build an editor extension, a checker or another tool for AddOns | Yes. This is what the SDK is made for. |
 
