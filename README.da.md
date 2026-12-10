@@ -54,7 +54,7 @@ De fleste af SDK'ets pakker læser kun den tekst, du giver dem. Én valgfri pakk
 | Du vil… | Passer det? |
 | --- | --- |
 | Spille med AddOns | Nej. Her er ikke noget, du kan installere i spillet. |
-| Skrive en AddOn og få hjælp, mens du skriver | Prøv VS Code-udvidelsen [Zilvereyes WoW TOC](https://github.com/Zilvereyes/vscode-wow-toc), som bruger dette SDK. |
+| Skrive en AddOn og få hjælp, mens du skriver | Prøv VS Code-udvidelsen [Zilvereyes WoW TOC](https://github.com/Zilvereyes/vscode-wow-addon-toc), som bruger dette SDK. |
 | Tjekke filerne i en AddOn fra kommandolinjen | Ja. Se [Tjek din egen AddOn](#tjek-din-egen-addon). |
 | Bygge en udvidelse til et redigeringsprogram, et kontrolprogram eller et andet værktøj til AddOns | Ja. Det er det, SDK'et er lavet til. |
 
