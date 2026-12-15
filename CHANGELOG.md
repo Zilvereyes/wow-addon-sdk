@@ -4,7 +4,9 @@ Changes are recorded by release. From 1.0.0, version numbers follow the [API pol
 
 ## [Unreleased]
 
-No changes yet.
+### `@wow-addon/lua-analysis`
+
+- Globals declared after a possible return from the chunk are marked `unknown` instead of always available. Returns inside nested functions do not affect later chunk declarations (#118).
 
 ## [1.2.0] - 2026-12-14
 
