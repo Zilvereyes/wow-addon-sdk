@@ -56,8 +56,9 @@ export interface LuaAnalysisResult {
  * Host signatures are never inferred. Function-body leading BOM/hashbangs
  * are syntax errors; allowShebang:true is invalid for that context. New
  * context fields are owned snapshots; duplicate parameter names stay local.
- * Direct chunk bindings retain static unconditional/inherited-conditional
- * flags; other flow/function assignments remain unknown. Literal names in _G
+ * Direct chunk bindings before a possible return retain static unconditional
+ * or inherited-conditional flags. Bindings after a possible chunk return
+ * and other flow/function assignments remain unknown. Literal names in _G
  * are treated like the plain global name, and reads of _G with a computed name
  * are ignored. Other dynamic environment access makes the projection
  * incomplete and all returned bindings unknown.
