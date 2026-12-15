@@ -38,7 +38,7 @@ The backend supplies AST offsets. The SDK maps them to original UTF-16 source po
 
 Output kind is lua-global, with no invented SavedVariable scope. A TOC SavedVariable and a Lua assignment to the same name remain two independent declarations with distinct source/provider origins. The caller supplies addonId; the environment resolver may later copy it under a logical AddOn ID while retaining originalAddonId.
 
-Direct chunk bindings have static unconditional activation, or conditional when inherited restrictions exist. Bindings under other flow/block/function contexts stay unknown. These flags describe the supported lexical projection and assumed file association; they do not prove runtime execution, value, initialization success or persistence. Ordinary calls are not executed or modeled as a whole-program mutation graph.
+Direct chunk bindings before a possible chunk return have static unconditional activation, or conditional when inherited restrictions exist. Later bindings stay unknown, as do bindings under other flow/block/function contexts. A return in a nested function does not count as a chunk return. These flags describe the supported lexical projection and assumed file association; they do not prove runtime execution, value, initialization success or persistence. Ordinary calls are not executed or modeled as a whole-program mutation graph.
 
 The global table `_G` follows the [rules approved in issue #77](https://github.com/Zilvereyes/wow-addon-sdk/issues/77#issuecomment-7518790440):
 
