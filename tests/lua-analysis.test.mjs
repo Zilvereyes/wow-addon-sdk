@@ -60,6 +60,43 @@ test('direct assignments/functions retain occurrences, exact identities and firs
   assert.equal(Object.hasOwn(result.declarations[0], 'conditions'), false);
 });
 
+test('a possible exit from the chunk makes later direct globals unknown', () => {
+  const guards = [
+    'if condition then return end',
+    'if condition then Work() elseif other then return else Work() end',
+    'do return end',
+    'while condition do return end',
+    'repeat return until condition',
+    'for i = 1, 2 do return end',
+    'for k in pairs(T) do return end',
+  ];
+  for (const guard of guards) {
+    const result = analyze(`Before = true
+${guard}
+After = true
+function Later() end`);
+    assert.equal(result.complete, true, guard);
+    assert.deepEqual(result.declarations.map(d => [d.name, d.activationState]),
+      [['Before', 'unconditional'], ['After', 'unknown'], ['Later', 'unknown']], guard);
+  }
+
+  const inherited = analyze('Before = true; if condition then return end; After = true',
+    { addonId: 'A', conditions: [condition()] });
+  assert.deepEqual(inherited.declarations.map(d => d.activationState), ['conditional', 'unknown']);
+  assert.deepEqual(inherited.declarations[1].conditions, [condition()]);
+});
+
+test('returns from nested functions do not demote globals later in the chunk', () => {
+  const result = analyze(`local function Helper() return end
+if condition then
+  local inner = function() return end
+  inner()
+end
+After = true`);
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.declarations.map(d => [d.name, d.activationState]), [['After', 'unconditional']]);
+});
+
 test('locals, parameters, loops, local functions and local function-name targets are excluded', () => {
   const result = analyze(`local DB = DB; DB = {}; function DB() end
 local function F(param) local DB; DB = 1; param = 2; Inner = 3 end
