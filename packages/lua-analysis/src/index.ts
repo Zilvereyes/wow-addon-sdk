@@ -150,6 +150,24 @@ function globalTableCopy(nodes: readonly SyntaxNode[], body: readonly unknown[])
   return copy;
 }
 
+// Inspect statement blocks only. Returns in nested functions belong to
+// those functions, not to the chunk containing their declarations.
+function canReturnFromChunk(statement: unknown): boolean {
+  const pending = [statement];
+  while (pending.length) {
+    const node = pending.pop();
+    if (!record(node) || node.type === 'FunctionDeclaration') continue;
+    if (node.type === 'ReturnStatement') return true;
+    if (Array.isArray(node.body)) {
+      for (const child of node.body) pending.push(child);
+    }
+    if (Array.isArray(node.clauses)) {
+      for (const clause of node.clauses) pending.push(clause);
+    }
+  }
+  return false;
+}
+
 /**
  * Analyze original text without executing it. The explicit profile is Lua 5.1,
  * ASCII identifiers, uninterpreted string values and one optional leading BOM.
@@ -164,8 +182,9 @@ function globalTableCopy(nodes: readonly SyntaxNode[], body: readonly unknown[])
  * Host signatures are never inferred. Function-body leading BOM/hashbangs
  * are syntax errors; allowShebang:true is invalid for that context. New
  * context fields are owned snapshots; duplicate parameter names stay local.
- * Direct chunk bindings retain static unconditional/inherited-conditional
- * flags; other flow/function assignments remain unknown. Literal names in _G
+ * Direct chunk bindings before a possible return retain static unconditional
+ * or inherited-conditional flags. Bindings after a possible chunk return
+ * and other flow/function assignments remain unknown. Literal names in _G
  * are treated like the plain global name, and reads of _G with a computed name
  * are ignored. Other dynamic environment access makes the projection
  * incomplete and all returned bindings unknown.
@@ -229,8 +248,15 @@ export function analyzeLua(content: string, sourcePath: string, options: LuaAnal
   if (!parsed.ok) return failure(parsed.kind === 'syntax' ? 'LUA0002' : parsed.kind === 'resource' ? 'LUA0003' : 'LUA0005',
     parsed.kind === 'syntax' ? 'Invalid syntax under the Lua 5.1 profile.' : parsed.kind === 'resource' ?
       'Lua analysis resource limit exceeded.' : 'Lua syntax backend projection is unavailable.', parsed.offset);
-  const direct = new Set(context.kind === 'function-body' ? [] : parsed.root.body as unknown[]);
-  const copy = globalTableCopy(parsed.nodes, parsed.root.body as unknown[]);
+  const body = parsed.root.body as unknown[];
+  const direct = new Set<unknown>();
+  if (context.kind === 'chunk') {
+    for (const statement of body) {
+      direct.add(statement);
+      if (canReturnFromChunk(statement)) break;
+    }
+  }
+  const copy = globalTableCopy(parsed.nodes, body);
   const isGlobalTable = (value: unknown): boolean => record(value) && value.type === 'Identifier' && value.name === '_G' &&
     (value.isLocal === false || (copy !== undefined && value.isLocal === true));
   // The name's own range in `_G.Name` or `_G["Name"]`. Escapes, long strings,
